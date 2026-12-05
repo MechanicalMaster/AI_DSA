@@ -8,41 +8,12 @@ import { createCase } from "../../src/domain/applications/cases";
 import { uploadPdf } from "../../src/domain/documents/upload";
 import { jobConnection,claimDocumentJob,processDocumentJob } from "../../src/workflows/document-jobs";
 import { claimExtractionJob,processExtractionJob } from "../../src/workflows/extraction-jobs";
-import { pdfPages } from "../../src/adapters/pdf-pages";
-import { Extraction } from "../../src/domain/extraction/schema";
+import { fixtureOutput } from "../helpers/pdf-output";
 import { selectFact } from "../../src/domain/facts/select";
 import { PDFDocument,StandardFonts } from "pdf-lib";
 
 test.afterAll(async()=>{await database().$disconnect();});
 
-async function fixtureOutput(file:string):Promise<Extraction> {
-  const pages=await pdfPages(await readFile(file));
-  const fields:Extraction["fields"]=[];
-  if(file.endsWith("financials.pdf")) {
-    for(const [page,text] of pages.slice(0,2).entries()) {
-      for(const line of text.split("\n")) {
-        const match=/^([A-Za-z ]+) (\d+) (\d+)$/.exec(line.trim());
-        if(!match) continue;
-        const key=match[1].toLowerCase().replaceAll(" ","_") as Extraction["fields"][number]["key"];
-        for(const [index,period] of ["FY25","FY26"].entries())
-          fields.push({key,period,value:match[index+2],unit:"INR_LAKH",page:page+1,quote:line,confidence:0.99});
-      }
-    }
-  } else if(file.endsWith("bank-statement.pdf")) {
-    for(const line of pages[0].split("\n")) {
-      const match=/^(\d{4}-\d{2}) (\d+) (\d+) (\d+) (\d+)$/.exec(line.trim());
-      if(match) for(const [i,key] of (["bank_opening","bank_credits","bank_debits","bank_closing"] as const).entries())
-        fields.push({key,period:match[1],value:match[i+2],unit:"INR_LAKH",page:1,quote:line,confidence:0.99});
-    }
-  } else {
-    for(const line of pages[0].split("\n")) {
-      const match=/^(\d{4}-\d{2}|Total) (\d+)$/.exec(line.trim());
-      if(match) fields.push({key:match[1]==="Total"?"gst_total":"gst_supplies",period:match[1]==="Total"?"FY26":match[1],value:match[2],unit:"INR_LAKH",page:1,quote:line,confidence:0.99});
-    }
-  }
-  return {docType:file.endsWith("financials.pdf")?"FINANCIALS":file.endsWith("bank-statement.pdf")?"BANK":"GST",
-    entity:"Shree Electricals",period:"FY26",currency:"INR",fields,issues:[]};
-}
 
 test("three real PDFs produce replay-labelled evidence and separately selected facts", async({page})=>{
   const db=database();

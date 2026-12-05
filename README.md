@@ -74,3 +74,15 @@ For real model extraction set MODE=live, LLM_API_KEY and LLM_MODEL in the privat
 After correcting configuration, **Retry extraction** requeues a failed extraction. New attempts have separate model-run metadata. Model run IDs, prompt/schema versions, mode, input hash, provider ID, duration and outcome are retained. Source content and model keys are excluded from logs.
 
 Financial calculations and credit approvals remain pending their subsequent tasks. A09's real-model exactness gate requires an actual configured model run. Replay tests establish persistence and validation behaviour.
+
+## Financial workbench (T06)
+
+Open a case and choose **Financial workbench**. The assigned analyst reviews and selects extracted facts in the case detail, then confirms the as-of date, reserve, bank cash-flow basis, available headroom and inventory purpose. The example date and reserve in the form are unconfirmed fixture assumptions until the analyst saves them with a review note.
+
+The worker recalculates after document parsing, fact selection or assumption confirmation. **Recalculate** requests a calculation explicitly. **Refresh analysis** shows the saved snapshot when the worker finishes. An unsaved current-input preview is labelled while computation is pending.
+
+The workbench shows the two-year financial spread, five ratios, monthly bank movements, statement/balance checks, six 30-day forecast buckets and indicative incremental funding. Source amounts link to the selected PDF page. Source runs retain their replay/live labels. Unknown or unreviewed prerequisites remain explicit.
+
+The baseline repeats prior matching calendar-month net movements without adding requested funding. Existing debt service embedded in bank debits is included once. Accessible undrawn headroom reduces the funding gap once. The gap rounds upward to a whole lakh. Incomplete evidence, broken balances, unknown capacity, a request below the gap or an ending forecast below reserve holds the proposal for review. A zero gap recommends no incremental finance.
+
+Analyses and assumption revisions are immutable. The input hash binds selected fact IDs, evidence, document hashes/versions, source mode, assumptions and calculation version. Repeated jobs reuse the same snapshot. Replaced source documents and changed assumptions produce new inputs and preserve earlier results. Credit approval, GST discrepancy resolution and lender policy evaluation have their later task gates.

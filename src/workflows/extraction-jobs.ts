@@ -92,7 +92,7 @@ export async function processExtractionJob(job: {id:string;lease_token:string;pa
     }
     await db.query("UPDATE documents SET extraction_status='PARSED',type=$1,entity=$2,period=$3,issue=NULL,updated_at=now() WHERE id=$4",
       [extraction.docType,extraction.entity,extraction.period,doc.id]);
-    await db.query("UPDATE applications SET version=version+1,updated_at=now() WHERE id=$1",[doc.application_id]);
+    await db.query("UPDATE applications SET version=version+1,current_analysis_id=NULL,updated_at=now() WHERE id=$1",[doc.application_id]);
     const eventId=randomUUID();
     await db.query(`INSERT INTO workflow_events(id,application_id,actor_id,type,correlation_id,causation_id,payload,idempotency_key)
       SELECT $1,$2,actor_id,'document.parsed',correlation_id,id,$3,$4 FROM workflow_events WHERE id=(SELECT event_id FROM jobs WHERE id=$5)`,

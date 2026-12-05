@@ -40,7 +40,7 @@ export async function uploadPdf(actorId: string, applicationId: string, file: Fi
     await storePdf(objectKey, bytes);
     await tx.documents.create({ data: { id, application_id: applicationId, sha256, object_key: objectKey,
       mime: "application/pdf", size: file.size, replaces_id: replacesId, version: (replacement?.version ?? 0) + 1 } });
-    await tx.applications.update({ where: { id: applicationId }, data: { version: { increment: 1 }, updated_at: new Date() } });
+    await tx.applications.update({ where: { id: applicationId }, data: { version: { increment: 1 }, current_analysis_id: null, updated_at: new Date() } });
     await tx.workflow_events.create({ data: { id: eventId, application_id: applicationId, actor_id: actorId,
       type: "document.uploaded", correlation_id: randomUUID(), idempotency_key: eventKey,
       payload: { schemaVersion: 1, documentId: id, sha256, replacesId: replacesId ?? null } } });

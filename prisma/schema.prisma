@@ -8,38 +8,43 @@ datasource db {
 }
 
 model User {
-  id              String            @id @default(uuid()) @db.Uuid
-  tenantId        String            @map("tenant_id") @db.Uuid
-  authSubject     String            @unique @map("auth_subject")
-  role            StaffRole
-  active          Boolean           @default(true)
-  createdAt       DateTime          @default(now()) @map("created_at") @db.Timestamptz(3)
-  updatedAt       DateTime          @updatedAt @map("updated_at") @db.Timestamptz(3)
-  applications    applications[]
-  fact_selections fact_selections[]
-  workflow_events workflow_events[]
+  id                    String                  @id @default(uuid()) @db.Uuid
+  tenantId              String                  @map("tenant_id") @db.Uuid
+  authSubject           String                  @unique @map("auth_subject")
+  role                  StaffRole
+  active                Boolean                 @default(true)
+  createdAt             DateTime                @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt             DateTime                @updatedAt @map("updated_at") @db.Timestamptz(3)
+  applications          applications[]
+  fact_selections       fact_selections[]
+  financial_assumptions financial_assumptions[]
+  workflow_events       workflow_events[]
 
   @@map("users")
 }
 
 model applications {
-  id               String            @id @db.Uuid
-  tenant_id        String            @db.Uuid
-  borrower_id      String            @db.Uuid
-  analyst_id       String?           @db.Uuid
-  state            ApplicationState  @default(DRAFT)
-  version          Int               @default(1)
-  requested_amount Decimal?          @db.Decimal(20, 2)
-  created_at       DateTime          @default(now()) @db.Timestamptz(6)
-  updated_at       DateTime          @default(now()) @db.Timestamptz(6)
-  users            User?             @relation(fields: [analyst_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
-  borrowers        borrowers         @relation(fields: [borrower_id, tenant_id], references: [id, tenant_id], onDelete: NoAction, onUpdate: NoAction)
-  documents        documents[]
-  evidence         evidence[]
-  fact_selections  fact_selections[]
-  facts            facts[]
-  model_runs       model_runs[]
-  workflow_events  workflow_events[]
+  id                                                     String                  @id @db.Uuid
+  tenant_id                                              String                  @db.Uuid
+  borrower_id                                            String                  @db.Uuid
+  analyst_id                                             String?                 @db.Uuid
+  state                                                  ApplicationState        @default(DRAFT)
+  version                                                Int                     @default(1)
+  requested_amount                                       Decimal?                @db.Decimal(20, 2)
+  created_at                                             DateTime                @default(now()) @db.Timestamptz(6)
+  updated_at                                             DateTime                @default(now()) @db.Timestamptz(6)
+  current_analysis_id                                    String?                 @db.Uuid
+  analyses         analyses[]              @relation("ApplicationAnalyses")
+  users                                                  User?                   @relation(fields: [analyst_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  borrowers                                              borrowers               @relation(fields: [borrower_id, tenant_id], references: [id, tenant_id], onDelete: NoAction, onUpdate: NoAction)
+  current_analysis analyses?               @relation("CurrentAnalysis", fields: [current_analysis_id, id], references: [id, application_id], onDelete: NoAction, onUpdate: NoAction, map: "current_analysis_case_fk")
+  documents                                              documents[]
+  evidence                                               evidence[]
+  fact_selections                                        fact_selections[]
+  facts                                                  facts[]
+  financial_assumptions                                  financial_assumptions[]
+  model_runs                                             model_runs[]
+  workflow_events                                        workflow_events[]
 
   @@unique([id, tenant_id])
 }
@@ -202,9 +207,41 @@ model model_runs {
   duration_ms    Int?
   provider_id    String?
   created_at     DateTime     @default(now()) @db.Timestamptz(6)
+  analyses       analyses[]
   facts          facts[]
   applications   applications @relation(fields: [case_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
   documents      documents    @relation(fields: [document_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+}
+
+model analyses {
+  id                                                         String        @id @db.Uuid
+  application_id                                             String        @db.Uuid
+  input_hash                                                 String
+  inputs_json                                                Json
+  metrics_json                                               Json
+  forecast_json                                              Json
+  calc_version                                               String
+  model_run_id                                               String?       @db.Uuid
+  created_at                                                 DateTime      @default(now()) @db.Timestamptz(6)
+  application         applications  @relation("ApplicationAnalyses", fields: [application_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  model_runs                                                 model_runs?   @relation(fields: [model_run_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  current_for applications[] @relation("CurrentAnalysis")
+
+  @@unique([application_id, input_hash, calc_version])
+  @@unique([id, application_id])
+}
+
+model financial_assumptions {
+  id             String       @id @db.Uuid
+  application_id String       @db.Uuid
+  revision       Int
+  actor_id       String       @db.Uuid
+  values_json    Json
+  created_at     DateTime     @default(now()) @db.Timestamptz(6)
+  users          User         @relation(fields: [actor_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  applications   applications @relation(fields: [application_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+
+  @@unique([application_id, revision])
 }
 
 enum StaffRole {

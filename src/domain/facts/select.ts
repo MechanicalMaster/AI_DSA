@@ -30,7 +30,7 @@ export async function selectFact(actorId:string, applicationId:string, factId:st
       evidence_id:fact.evidence_id,supersedes_id:fact.id,model_run_id:fact.model_run_id}});
     await tx.fact_selections.upsert({where:{application_id_key_entity_key_period:key},create:{...key,fact_id:id,selected_by:actorId},
       update:{fact_id:id,selected_by:actorId}});
-    await tx.applications.update({where:{id:applicationId},data:{version:{increment:1},updated_at:new Date()}});
+    await tx.applications.update({where:{id:applicationId},data:{version:{increment:1},current_analysis_id:null,updated_at:new Date()}});
     const eventId=randomUUID();
     await tx.workflow_events.create({data:{id:eventId,application_id:applicationId,actor_id:actorId,type:"fact.selected",
       correlation_id:randomUUID(),idempotency_key:"selected/"+id,payload:{schemaVersion:1,factId:id,sourceFactId:fact.id}}});

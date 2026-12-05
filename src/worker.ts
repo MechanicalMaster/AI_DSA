@@ -4,6 +4,8 @@ import { jobConnection, claimDocumentJob, processDocumentJob } from "./workflows
 
 import { claimExtractionJob, processExtractionJob } from "./workflows/extraction-jobs";
 
+import { claimFinancialJob, processFinancialJob } from "./domain/financials/snapshots";
+
 let stopping = false;
 process.on("SIGTERM", () => { stopping = true; });
 process.on("SIGINT", () => { stopping = true; });
@@ -15,6 +17,10 @@ try {
     if (!job) {
       const extraction = await claimExtractionJob(db);
       if (extraction) await processExtractionJob(extraction);
+      else {
+        const financial = await claimFinancialJob(db);
+        if (financial) await processFinancialJob(financial);
+      }
     }
     if (process.argv.includes("--once")) break;
     if (!job) await setTimeout(1000);
