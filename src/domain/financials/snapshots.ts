@@ -1,3 +1,4 @@
+import { syncCreditReview } from "../credit/review";
 import { randomUUID, createHash } from "node:crypto";
 import pg from "pg";
 import { z } from "zod";
@@ -24,7 +25,9 @@ export async function financialInput(db: pg.Client, applicationId: string) {
   }));
   const assumption = (await db.query("SELECT id,values_json FROM financial_assumptions WHERE application_id=$1 ORDER BY revision DESC LIMIT 1",[applicationId])).rows[0];
   const documents = (await db.query("SELECT id,sha256,version,status,extraction_status,replaces_id FROM documents WHERE application_id=$1 ORDER BY id",[applicationId])).rows;
-  const input = {schemaVersion:1,facts,assumptions:assumption ? assumptionsSchema.parse(assumption.values_json) : null,
+  const resolutions=(await db.query("SELECT id,basis_hash,evidence_id,source_hash FROM query_resolutions WHERE application_id=$1 ORDER BY id",[applicationId])).rows;
+  const documentReviews=(await db.query("SELECT r.id,r.document_id,r.source_hash FROM document_reviews r JOIN documents d ON d.id=r.document_id WHERE d.application_id=$1 ORDER BY r.id",[applicationId])).rows;
+  const input = {schemaVersion:1,resolutions,documentReviews,facts,assumptions:assumption ? assumptionsSchema.parse(assumption.values_json) : null,
     assumptionRevisionId:assumption?.id ?? null,documents};
   const hash = createHash("sha256").update(JSON.stringify({calculationVersion,...input})).digest("hex");
   return {input,hash};
@@ -36,7 +39,7 @@ async function authorized(db: pg.Client, actorId: string, applicationId: string,
   if (!actor || !app || app.tenant_id !== actor.tenant_id ||
       (analystOnly ? actor.role !== "ANALYST" || app.analyst_id !== actor.id : actor.role !== "ADMIN" && app.analyst_id !== actor.id))
     throw new WorkflowError(404,"Case unavailable.");
-  if (!["DRAFT","ONBOARDING","COLLECTING","ASSESSING","CREDIT_REVIEW","HOLD","REJECTED"].includes(app.state))
+  if (!["DRAFT","ONBOARDING","COLLECTING","ASSESSING","CREDIT_REVIEW","HOLD","REJECTED","CREDIT_APPROVED","CAM_DRAFT","CAM_APPROVED"].includes(app.state))
     throw new WorkflowError(422,"Current review required.");
   return app;
 }
@@ -92,6 +95,11 @@ export async function currentFinancials(applicationId: string) {
   const db = await jobConnection();
   try {
     const {input,hash} = await financialInput(db,applicationId);
+    const pinned=(await db.query("SELECT current_analysis_id FROM applications WHERE id=$1 AND state='SUBMITTED'",[applicationId])).rows[0];
+    if(pinned?.current_analysis_id) {
+      const sent=(await db.query("SELECT * FROM analyses WHERE id=$1 AND application_id=$2",[pinned.current_analysis_id,applicationId])).rows[0];
+      if(sent) return {input:sent.inputs_json as typeof input,hash:sent.input_hash as string,snapshot:{id:sent.id,result:{...sent.metrics_json,forecast:sent.forecast_json} as FinancialResult}};
+    }
     const snapshot = (await db.query("SELECT * FROM analyses WHERE application_id=$1 AND input_hash=$2 AND calc_version=$3",[applicationId,hash,calculationVersion])).rows[0];
     return {input,hash,snapshot: snapshot ? {id:snapshot.id,result:{...snapshot.metrics_json,forecast:snapshot.forecast_json} as FinancialResult} : null};
   } finally {await db.end();}
@@ -124,6 +132,7 @@ export async function processFinancialJob(job: {id:string;lease_token:string}) {
       [randomUUID(),owned.application_id,hash,input,metrics,JSON.stringify(forecast),calculationVersion]);
     const analysis = (await db.query("SELECT id FROM analyses WHERE application_id=$1 AND input_hash=$2 AND calc_version=$3",[owned.application_id,hash,calculationVersion])).rows[0];
     await db.query("UPDATE applications SET current_analysis_id=$1 WHERE id=$2",[analysis.id,owned.application_id]);
+    await syncCreditReview(db,owned.application_id,analysis.id);
     const eventKey = "analysis-completed/" + analysis.id;
     await db.query(`INSERT INTO workflow_events(id,application_id,actor_id,type,correlation_id,causation_id,payload,idempotency_key)
       VALUES($1,$2,$3,'analysis.completed',$4,$5,$6,$7) ON CONFLICT(idempotency_key) DO NOTHING`,

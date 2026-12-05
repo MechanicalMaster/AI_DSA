@@ -33,6 +33,7 @@ export default async function CaseDetail({ params, searchParams }: { params: Pro
     </form>}
     {(await searchParams).review==="failed" && <p role="alert">Fact selection failed. Refresh the case and check source evidence, confidence and analyst assignment.</p>}
     <p><a href={"/applications/"+app.id+"/financials"}>Financial workbench</a></p>
+    <p><a href={"/applications/"+app.id+"/credit"}>Credit review</a></p>
     <h2>Outstanding work</h2>
     <p>Document collection, assessment and approvals are pending. This manually created case starts in DRAFT.</p>
     <p><a href={"/api/applications/" + app.id + "/placeholder"}>Download placeholder PDF</a></p>

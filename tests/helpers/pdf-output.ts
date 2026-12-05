@@ -22,6 +22,12 @@ export async function fixtureOutput(file:string):Promise<Extraction> {
       const line=pages[2].split("\n").find(line=>line.startsWith(label+" "))!;
       fields.push({key,period:"CURRENT",value:line.slice(label.length).trim(),unit:"INR_LAKH",page:3,quote:line,confidence:0.99});
     }
+  } else if(file.endsWith("reconciliation.pdf")) {
+    const quote=pages[0].replace(/\s+/g," ").trim();
+    const adjustment=/difference \(deferred revenue\)\s+(\d+)/.exec(quote)![1];
+    const residual=/Residual\s+(\d+)/.exec(quote)![1];
+    fields.push({key:"reconciliation_adjustment",period:"FY26",value:adjustment,unit:"INR_LAKH",page:1,quote,confidence:0.99});
+    fields.push({key:"reconciliation_residual",period:"FY26",value:residual,unit:"INR_LAKH",page:1,quote,confidence:0.99});
   } else if(file.endsWith("bank-statement.pdf")) {
     for(const line of pages[0].split("\n")) {
       const match=/^(\d{4}-\d{2}) (\d+) (\d+) (\d+) (\d+)$/.exec(line.trim());
@@ -34,6 +40,6 @@ export async function fixtureOutput(file:string):Promise<Extraction> {
       if(match) fields.push({key:match[1]==="Total"?"gst_total":"gst_supplies",period:match[1]==="Total"?"FY26":match[1],value:match[2],unit:"INR_LAKH",page:1,quote:line,confidence:0.99});
     }
   }
-  return {docType:file.endsWith("financials.pdf")?"FINANCIALS":file.endsWith("bank-statement.pdf")?"BANK":"GST",
+  return {docType:file.endsWith("reconciliation.pdf")?"RECONCILIATION":file.endsWith("financials.pdf")?"FINANCIALS":file.endsWith("bank-statement.pdf")?"BANK":"GST",
     entity:"Shree Electricals",period:"FY26",currency:"INR",fields,issues:[]};
 }

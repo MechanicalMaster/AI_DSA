@@ -30,7 +30,7 @@ export async function uploadPdf(actorId: string, applicationId: string, file: Fi
         throw new WorkflowError(409, "Idempotency key already used.");
       return { id: payload.documentId, duplicate: true };
     }
-    if (!["DRAFT","ONBOARDING","COLLECTING","ASSESSING","CREDIT_REVIEW"].includes(app.state))
+    if (!["DRAFT","ONBOARDING","COLLECTING","ASSESSING","CREDIT_REVIEW","CREDIT_APPROVED","CAM_DRAFT","CAM_APPROVED","SUBMITTED"].includes(app.state))
       throw new WorkflowError(422, "Document changes require credit review.");
     const duplicate = await tx.documents.findUnique({ where: { application_id_sha256: { application_id: applicationId, sha256 } } });
     if (duplicate) return { id: duplicate.id, duplicate: true };

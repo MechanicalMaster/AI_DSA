@@ -82,7 +82,7 @@ test("browser upload stays quarantined and unauthorized views fail", async ({pag
   const doc = await database().documents.findFirstOrThrow({where:{application_id:app}});
   expect(await page.evaluate(async id => (await fetch("/api/documents/"+id+"/view")).status,doc.id)).toBe(422);
   expect((await request.get("/api/documents/"+doc.id+"/view")).status()).toBe(401);
-  const clean = await database().documents.findFirstOrThrow({where:{status:"READY"}});
+  const clean = await database().documents.findFirstOrThrow({where:{status:"READY",applications:{analyst_id:null}}});
   expect(await page.evaluate(async id => {
     const response = await fetch("/api/documents/"+id+"/view");
     return response.status;

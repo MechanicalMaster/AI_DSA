@@ -86,3 +86,11 @@ The workbench shows the two-year financial spread, five ratios, monthly bank mov
 The baseline repeats prior matching calendar-month net movements without adding requested funding. Existing debt service embedded in bank debits is included once. Accessible undrawn headroom reduces the funding gap once. The gap rounds upward to a whole lakh. Incomplete evidence, broken balances, unknown capacity, a request below the gap or an ending forecast below reserve holds the proposal for review. A zero gap recommends no incremental finance.
 
 Analyses and assumption revisions are immutable. The input hash binds selected fact IDs, evidence, document hashes/versions, source mode, assumptions and calculation version. Repeated jobs reuse the same snapshot. Replaced source documents and changed assumptions produce new inputs and preserve earlier results. Credit approval, GST discrepancy resolution and lender policy evaluation have their later task gates.
+
+## Credit discrepancy review (T07)
+
+Open **Credit review** on a case to inspect GST/revenue variance and its source pages. **Analyst query queue** lists assigned outstanding findings. Queries remain internal. The assigned analyst uploads the reconciliation PDF, waits for extraction/current analysis, then records an explanation and chooses the supporting evidence to resolve it. The raw variance remains visible beside resolution history.
+
+Use **Mark document reviewed** after inspecting each parsed source. Credit prerequisites require reviewed financial, bank and GST documents, confirmed identity/purpose, complete financial inputs, resolved material issues and a current lender evaluation. The approval action arrives in T09.
+
+Material changes invalidate earlier approval revisions. After submission, new evidence opens a manual amendment task while preserving the sent analysis.

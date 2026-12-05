@@ -12,7 +12,7 @@ export async function selectFact(actorId:string, applicationId:string, factId:st
     const app=apps[0];
     if (!actor || !app || app.tenant_id!==actor.tenantId || app.analyst_id!==actor.id || actor.role!=="ANALYST")
       throw new WorkflowError(404,"Assigned analyst required.");
-    if (!["DRAFT","ONBOARDING","COLLECTING","ASSESSING","CREDIT_REVIEW"].includes(app.state))
+    if (!["DRAFT","ONBOARDING","COLLECTING","ASSESSING","CREDIT_REVIEW","CREDIT_APPROVED","CAM_DRAFT","CAM_APPROVED"].includes(app.state))
       throw new WorkflowError(422,"Current credit review required.");
     const fact=await tx.facts.findFirst({where:{id:factId,application_id:applicationId},include:{evidence:{include:{documents:true}}}});
     if (!fact || !fact.evidence?.documents || fact.origin!=="EXTRACTED") throw new WorkflowError(422,"Extracted source evidence required.");
