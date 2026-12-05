@@ -96,3 +96,5 @@ Use **Mark document reviewed** after inspecting each parsed source. Credit prere
 Material changes invalidate earlier approval revisions. After submission, new evidence opens a manual amendment task while preserving the sent analysis.
 
 T08 adds the single fictional lender policy and source-linked matching page on each case. See [T08 verification and scope](docs/T08.md). Credit approval/CAM remains T09.
+
+T09 adds current-snapshot credit approval, controlled CAM generation, immutable narrative revisions and separate PDF-hash approval. Open **CAM review and submission** from a case. See [T09 verification and limitations](docs/T09.md). Explicit replay recordings use `REPLAY_CAM_DIR`; no runtime fixture narrative is fabricated.

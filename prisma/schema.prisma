@@ -17,6 +17,8 @@ model User {
   updatedAt             DateTime                @updatedAt @map("updated_at") @db.Timestamptz(3)
   applications          applications[]
   approvals             approvals[]
+  cams                  cams[]
+  consents              consents[]
   document_reviews      document_reviews[]
   fact_selections       fact_selections[]
   financial_assumptions financial_assumptions[]
@@ -27,33 +29,37 @@ model User {
 }
 
 model applications {
-  id                    String                  @id @db.Uuid
-  tenant_id             String                  @db.Uuid
-  borrower_id           String                  @db.Uuid
-  analyst_id            String?                 @db.Uuid
-  state                 ApplicationState        @default(DRAFT)
-  version               Int                     @default(1)
-  requested_amount      Decimal?                @db.Decimal(20, 2)
-  created_at            DateTime                @default(now()) @db.Timestamptz(6)
-  updated_at            DateTime                @default(now()) @db.Timestamptz(6)
-  current_analysis_id   String?                 @db.Uuid
-  material_version      Int                     @default(1)
-  analyses              analyses[]              @relation("ApplicationAnalyses")
-  users                 User?                   @relation(fields: [analyst_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
-  borrowers             borrowers               @relation(fields: [borrower_id, tenant_id], references: [id, tenant_id], onDelete: NoAction, onUpdate: NoAction)
-  current_analysis      analyses?               @relation("CurrentAnalysis", fields: [current_analysis_id, id], references: [id, application_id], onDelete: NoAction, onUpdate: NoAction, map: "current_analysis_case_fk")
-  approvals             approvals[]
-  credit_findings       credit_findings[]
-  documents             documents[]
-  evaluations           evaluations[]
-  evidence              evidence[]
-  fact_selections       fact_selections[]
-  facts                 facts[]
-  financial_assumptions financial_assumptions[]
-  manual_tasks          manual_tasks[]
-  model_runs            model_runs[]
-  query_resolutions     query_resolutions[]
-  workflow_events       workflow_events[]
+  id                                        String                  @id @db.Uuid
+  tenant_id                                 String                  @db.Uuid
+  borrower_id                               String                  @db.Uuid
+  analyst_id                                String?                 @db.Uuid
+  state                                     ApplicationState        @default(DRAFT)
+  version                                   Int                     @default(1)
+  requested_amount                          Decimal?                @db.Decimal(20, 2)
+  created_at                                DateTime                @default(now()) @db.Timestamptz(6)
+  updated_at                                DateTime                @default(now()) @db.Timestamptz(6)
+  current_analysis_id                       String?                 @db.Uuid
+  material_version                          Int                     @default(1)
+  current_cam_id                            String?                 @db.Uuid
+  analyses                                  analyses[]              @relation("ApplicationAnalyses")
+  users                                     User?                   @relation(fields: [analyst_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  borrowers                                 borrowers               @relation(fields: [borrower_id, tenant_id], references: [id, tenant_id], onDelete: NoAction, onUpdate: NoAction)
+  current_analysis                          analyses?               @relation("CurrentAnalysis", fields: [current_analysis_id, id], references: [id, application_id], onDelete: NoAction, onUpdate: NoAction, map: "current_analysis_case_fk")
+  cams_applications_current_cam_id_idTocams cams?                   @relation("applications_current_cam_id_idTocams", fields: [current_cam_id, id], references: [id, application_id], onDelete: NoAction, onUpdate: NoAction, map: "current_cam_case_fk")
+  approvals                                 approvals[]
+  cams_cams_application_idToapplications    cams[]                  @relation("cams_application_idToapplications")
+  consents                                  consents[]
+  credit_findings                           credit_findings[]
+  documents                                 documents[]
+  evaluations                               evaluations[]
+  evidence                                  evidence[]
+  fact_selections                           fact_selections[]
+  facts                                     facts[]
+  financial_assumptions                     financial_assumptions[]
+  manual_tasks                              manual_tasks[]
+  model_runs                                model_runs[]
+  query_resolutions                         query_resolutions[]
+  workflow_events                           workflow_events[]
 
   @@unique([id, tenant_id])
 }
@@ -208,7 +214,7 @@ model document_pages {
 model model_runs {
   id             String       @id @db.Uuid
   case_id        String       @db.Uuid
-  document_id    String       @db.Uuid
+  document_id    String?      @db.Uuid
   purpose        String       @default("EXTRACTION")
   model          String
   mode           String
@@ -220,9 +226,10 @@ model model_runs {
   provider_id    String?
   created_at     DateTime     @default(now()) @db.Timestamptz(6)
   analyses       analyses[]
+  cams           cams[]
   facts          facts[]
   applications   applications @relation(fields: [case_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
-  documents      documents    @relation(fields: [document_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  documents      documents?   @relation(fields: [document_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
 }
 
 model analyses {
@@ -238,6 +245,7 @@ model analyses {
   application        applications        @relation("ApplicationAnalyses", fields: [application_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
   model_runs         model_runs?         @relation(fields: [model_run_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
   current_for        applications[]       @relation("CurrentAnalysis")
+  cams               cams[]
   credit_assessments credit_assessments[]
   credit_findings    credit_findings[]
   evaluations        evaluations[]
@@ -280,6 +288,8 @@ model approvals {
   approval_invalidations approval_invalidations?
   users                  User                    @relation(fields: [actor_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
   applications           applications            @relation(fields: [application_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  cam_signoffs           cam_signoffs?
+  cams                   cams[]
 }
 
 model credit_assessments {
@@ -375,6 +385,7 @@ model evaluations {
   inputs_json    Json
   decision       String
   created_at     DateTime     @default(now()) @db.Timestamptz(6)
+  cams           cams[]
   analyses       analyses     @relation(fields: [analysis_id, application_id], references: [id, application_id], onDelete: NoAction, onUpdate: NoAction)
   applications   applications @relation(fields: [application_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
   policies       policies     @relation(fields: [policy_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
@@ -396,6 +407,66 @@ model policies {
   evaluations  evaluations[]
 
   @@unique([lender_name, product, version])
+}
+
+model cam_signoffs {
+  approval_id String    @id @db.Uuid
+  cam_id      String    @db.Uuid
+  consent_id  String    @db.Uuid
+  created_at  DateTime  @default(now()) @db.Timestamptz(6)
+  approvals   approvals @relation(fields: [approval_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  cams        cams      @relation(fields: [cam_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  consents    consents  @relation(fields: [consent_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+model cams {
+  id                                                String         @id @db.Uuid
+  application_id                                    String         @db.Uuid
+  analysis_id                                       String         @db.Uuid
+  evaluation_id                                     String         @db.Uuid
+  credit_approval_id                                String         @db.Uuid
+  revision                                          Int
+  sections_json                                     Json
+  context_json                                      Json
+  binding_hash                                      String
+  object_key                                        String
+  sha256                                            String
+  mode                                              String
+  model_run_id                                      String?        @db.Uuid
+  actor_id                                          String         @db.Uuid
+  source_cam_id                                     String?        @db.Uuid
+  created_at                                        DateTime       @default(now()) @db.Timestamptz(6)
+  applications_applications_current_cam_id_idTocams applications[]  @relation("applications_current_cam_id_idTocams")
+  cam_signoffs                                      cam_signoffs[]
+  users                                             User           @relation(fields: [actor_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  analyses                                          analyses       @relation(fields: [analysis_id, application_id], references: [id, application_id], onDelete: NoAction, onUpdate: NoAction)
+  applications_cams_application_idToapplications    applications   @relation("cams_application_idToapplications", fields: [application_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  approvals                                         approvals      @relation(fields: [credit_approval_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  evaluations                                       evaluations    @relation(fields: [evaluation_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  model_runs                                        model_runs?    @relation(fields: [model_run_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  cams                                              cams?          @relation("camsTocams", fields: [source_cam_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  other_cams                                        cams[]         @relation("camsTocams")
+
+  @@unique([application_id, revision])
+  @@unique([id, application_id])
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+model consents {
+  id             String         @id @db.Uuid
+  application_id String         @db.Uuid
+  purpose        String
+  value          Boolean
+  channel        String
+  note           String
+  actor_id       String         @db.Uuid
+  created_at     DateTime       @default(now()) @db.Timestamptz(6)
+  cam_signoffs   cam_signoffs[]
+  users          User           @relation(fields: [actor_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  applications   applications   @relation(fields: [application_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+
+  @@unique([id, application_id])
 }
 
 enum StaffRole {

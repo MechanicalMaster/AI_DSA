@@ -40,7 +40,7 @@ test("A11/A12 discrepancy requires evidence resolution and preserves raw amounts
     await page.getByRole("button",{name:"Sign in"}).click();
     await expect(page.getByText("Signed in as Analyst.")).toBeVisible();
     const response=await page.evaluate(async({app,analysisId,version})=>{
-      const response=await fetch("/api/applications/"+app+"/credit-approve",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({analysisId,expectedVersion:version})});
+      const response=await fetch("/api/applications/"+app+"/credit-approve",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({analysisId,evaluationId:crypto.randomUUID(),expectedVersion:version,requestId:crypto.randomUUID(),repaymentReview:"Synthetic repayment review for prerequisite blocking."})});
       return {status:response.status,body:await response.text()};
     },{app,analysisId:state.current_analysis_id!,version:state.version});
     expect(response.status).toBe(422);expect(response.body).toContain("material credit queries");

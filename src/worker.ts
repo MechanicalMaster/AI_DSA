@@ -1,3 +1,4 @@
+import { claimCamJob,processCamJob } from "./domain/cam/jobs";
 import "dotenv/config";
 import { setTimeout } from "node:timers/promises";
 import { jobConnection, claimDocumentJob, processDocumentJob } from "./workflows/document-jobs";
@@ -20,6 +21,7 @@ try {
       else {
         const financial = await claimFinancialJob(db);
         if (financial) await processFinancialJob(financial);
+        else {const cam=await claimCamJob(db);if(cam)await processCamJob(cam);}
       }
     }
     if (process.argv.includes("--once")) break;
