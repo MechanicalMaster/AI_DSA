@@ -1,3 +1,4 @@
+import { evaluateCurrentPolicy } from "../policy/store";
 import { syncCreditReview } from "../credit/review";
 import { randomUUID, createHash } from "node:crypto";
 import pg from "pg";
@@ -133,6 +134,7 @@ export async function processFinancialJob(job: {id:string;lease_token:string}) {
     const analysis = (await db.query("SELECT id FROM analyses WHERE application_id=$1 AND input_hash=$2 AND calc_version=$3",[owned.application_id,hash,calculationVersion])).rows[0];
     await db.query("UPDATE applications SET current_analysis_id=$1 WHERE id=$2",[analysis.id,owned.application_id]);
     await syncCreditReview(db,owned.application_id,analysis.id);
+    await evaluateCurrentPolicy(db,owned.application_id,analysis.id,{facts:input.facts,assumptions:input.assumptions},metrics);
     const eventKey = "analysis-completed/" + analysis.id;
     await db.query(`INSERT INTO workflow_events(id,application_id,actor_id,type,correlation_id,causation_id,payload,idempotency_key)
       VALUES($1,$2,$3,'analysis.completed',$4,$5,$6,$7) ON CONFLICT(idempotency_key) DO NOTHING`,

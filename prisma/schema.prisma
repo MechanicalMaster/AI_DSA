@@ -45,6 +45,7 @@ model applications {
   approvals             approvals[]
   credit_findings       credit_findings[]
   documents             documents[]
+  evaluations           evaluations[]
   evidence              evidence[]
   fact_selections       fact_selections[]
   facts                 facts[]
@@ -239,6 +240,7 @@ model analyses {
   current_for        applications[]       @relation("CurrentAnalysis")
   credit_assessments credit_assessments[]
   credit_findings    credit_findings[]
+  evaluations        evaluations[]
 
   @@unique([application_id, input_hash, calc_version])
   @@unique([id, application_id])
@@ -361,6 +363,39 @@ model query_resolutions {
   credit_queries     credit_queries @relation(fields: [query_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
 
   @@unique([query_id, basis_hash, evidence_id])
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+model evaluations {
+  id             String       @id @db.Uuid
+  application_id String       @db.Uuid
+  analysis_id    String       @db.Uuid
+  policy_id      String       @db.Uuid
+  results_json   Json
+  inputs_json    Json
+  decision       String
+  created_at     DateTime     @default(now()) @db.Timestamptz(6)
+  analyses       analyses     @relation(fields: [analysis_id, application_id], references: [id, application_id], onDelete: NoAction, onUpdate: NoAction)
+  applications   applications @relation(fields: [application_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  policies       policies     @relation(fields: [policy_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+
+  @@unique([analysis_id, policy_id])
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+model policies {
+  id           String        @id @db.Uuid
+  lender_name  String
+  product      String
+  version      Int
+  published_at DateTime      @default(now()) @db.Timestamptz(6)
+  rules_json   Json
+  terms_json   Json
+  currency     String
+  content_hash String
+  evaluations  evaluations[]
+
+  @@unique([lender_name, product, version])
 }
 
 enum StaffRole {

@@ -94,3 +94,5 @@ Open **Credit review** on a case to inspect GST/revenue variance and its source 
 Use **Mark document reviewed** after inspecting each parsed source. Credit prerequisites require reviewed financial, bank and GST documents, confirmed identity/purpose, complete financial inputs, resolved material issues and a current lender evaluation. The approval action arrives in T09.
 
 Material changes invalidate earlier approval revisions. After submission, new evidence opens a manual amendment task while preserving the sent analysis.
+
+T08 adds the single fictional lender policy and source-linked matching page on each case. See [T08 verification and scope](docs/T08.md). Credit approval/CAM remains T09.

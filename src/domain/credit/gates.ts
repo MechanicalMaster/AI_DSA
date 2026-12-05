@@ -57,7 +57,9 @@ export async function creditReadiness(actorId:string,applicationId:string,analys
       const metrics=analysis.metrics_json as Omit<FinancialResult,"forecast">;
       if(metrics.recommendation.decision!=="INDICATIVE_INVENTORY_FINANCE") blockers.push("Complete and review the financial proposal.");
     }
-    blockers.push("Current lender policy evaluation is required.");
+    const evaluation=(await db.query(`SELECT e.decision FROM evaluations e JOIN policies p ON p.id=e.policy_id
+      WHERE e.analysis_id=$1 AND e.application_id=$2 AND p.id=(SELECT id FROM policies ORDER BY version DESC,published_at DESC LIMIT 1)`,[analysisId,applicationId])).rows[0];
+    if(!evaluation||evaluation.decision!=="PASS") blockers.push("All five rules of the current lender policy must pass.");
     await db.query("COMMIT");
     return blockers;
   } catch(error) {await db.query("ROLLBACK");throw error;} finally {await db.end();}

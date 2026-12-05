@@ -1,4 +1,5 @@
 import "dotenv/config";
+import { seedPolicy } from "../src/domain/policy/store";
 import { assertDemoTarget, replayConfig } from "../src/server/config";
 import { database } from "../src/server/db";
 
@@ -23,3 +24,5 @@ try {
 } finally {
   await db.$disconnect();
 }
+
+if(action==="seed") await seedPolicy();

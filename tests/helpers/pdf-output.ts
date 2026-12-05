@@ -22,6 +22,13 @@ export async function fixtureOutput(file:string):Promise<Extraction> {
       const line=pages[2].split("\n").find(line=>line.startsWith(label+" "))!;
       fields.push({key,period:"CURRENT",value:line.slice(label.length).trim(),unit:"INR_LAKH",page:3,quote:line,confidence:0.99});
     }
+    for(const [label,key,unit] of [
+      ["Business vintage (years)","vintage_years","YEARS"],["Business category","category","TEXT"],
+      ["Entity constitution","constitution","TEXT"],
+    ] as const) {
+      const line=pages[2].split("\n").find(line=>line.startsWith(label+" "))!;
+      fields.push({key,period:"CURRENT",value:line.slice(label.length).trim(),unit,page:3,quote:line,confidence:0.99});
+    }
   } else if(file.endsWith("reconciliation.pdf")) {
     const quote=pages[0].replace(/\s+/g," ").trim();
     const adjustment=/difference \(deferred revenue\)\s+(\d+)/.exec(quote)![1];
