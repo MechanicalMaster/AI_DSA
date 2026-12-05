@@ -98,3 +98,5 @@ Material changes invalidate earlier approval revisions. After submission, new ev
 T08 adds the single fictional lender policy and source-linked matching page on each case. See [T08 verification and scope](docs/T08.md). Credit approval/CAM remains T09.
 
 T09 adds current-snapshot credit approval, controlled CAM generation, immutable narrative revisions and separate PDF-hash approval. Open **CAM review and submission** from a case. See [T09 verification and limitations](docs/T09.md). Explicit replay recordings use `REPLAY_CAM_DIR`; no runtime fixture narrative is fabricated.
+
+T10 adds allowlisted test-email submission, duplicate suppression, signed delivery webhooks, uncertain-delivery reconciliation and separate mailbox-receipt verification. Replay sends no email and does not mark a case submitted. See [T10 provider setup, verification and pending live gates](docs/T10.md). Live credentials and a consented mailbox remain required; T11 has not been started.

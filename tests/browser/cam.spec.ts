@@ -42,7 +42,7 @@ test("A15 actual credit approval, CAM rendering, immutable edits and exact hash 
   await expect(queue.query("UPDATE cams SET sha256=$1 WHERE id=$2",["a".repeat(64),first.id])).rejects.toThrow("Immutable history");
   await page.goto("/applications/"+c.id+"/cam");
   const sections=replayNarrative();sections.sections[0].claims[0].text="Independent lender review of the synthetic case remains a condition before any financing decision.";
-  await page.getByLabel("Structured narrative sections").fill(JSON.stringify(sections));
+  await page.getByLabel("executive summary claim 1",{exact:true}).fill(sections.sections[0].claims[0].text);
   await page.getByRole("button",{name:"Save narrative as new revision"}).click();
   await expect.poll(async()=>Number((await queue.query("SELECT count(*) FROM jobs WHERE type='cam.generate' AND status='PENDING' AND payload->>'applicationId'=$1",[c.id])).rows[0].count)).toBe(1);
   await processCamJob(await claimCamJob(queue),adapter);

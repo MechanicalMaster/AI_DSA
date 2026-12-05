@@ -1,3 +1,4 @@
+import { claimSubmissionJob,processSubmissionJob } from "./domain/submissions/jobs";
 import { claimCamJob,processCamJob } from "./domain/cam/jobs";
 import "dotenv/config";
 import { setTimeout } from "node:timers/promises";
@@ -21,7 +22,7 @@ try {
       else {
         const financial = await claimFinancialJob(db);
         if (financial) await processFinancialJob(financial);
-        else {const cam=await claimCamJob(db);if(cam)await processCamJob(cam);}
+        else {const cam=await claimCamJob(db);if(cam)await processCamJob(cam);else{const send=await claimSubmissionJob(db);if(send)await processSubmissionJob(send);}}
       }
     }
     if (process.argv.includes("--once")) break;

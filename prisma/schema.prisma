@@ -22,7 +22,9 @@ model User {
   document_reviews      document_reviews[]
   fact_selections       fact_selections[]
   financial_assumptions financial_assumptions[]
+  mailbox_receipts      mailbox_receipts[]
   query_resolutions     query_resolutions[]
+  submissions           submissions[]
   workflow_events       workflow_events[]
 
   @@map("users")
@@ -59,6 +61,7 @@ model applications {
   manual_tasks                              manual_tasks[]
   model_runs                                model_runs[]
   query_resolutions                         query_resolutions[]
+  submissions                               submissions[]
   workflow_events                           workflow_events[]
 
   @@unique([id, tenant_id])
@@ -447,6 +450,7 @@ model cams {
   model_runs                                        model_runs?    @relation(fields: [model_run_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
   cams                                              cams?          @relation("camsTocams", fields: [source_cam_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
   other_cams                                        cams[]         @relation("camsTocams")
+  submissions                                       submissions[]
 
   @@unique([application_id, revision])
   @@unique([id, application_id])
@@ -465,8 +469,57 @@ model consents {
   cam_signoffs   cam_signoffs[]
   users          User           @relation(fields: [actor_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
   applications   applications   @relation(fields: [application_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  submissions    submissions[]
 
   @@unique([id, application_id])
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+model email_events {
+  id                  String   @id
+  provider_message_id String
+  type                String
+  occurred_at         DateTime @db.Timestamptz(6)
+  received_at         DateTime @default(now()) @db.Timestamptz(6)
+  payload_hash        String
+  mode                String
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+model mailbox_receipts {
+  id            String      @id @db.Uuid
+  submission_id String      @unique @db.Uuid
+  sha256        String
+  note          String
+  actor_id      String      @db.Uuid
+  verified_at   DateTime    @default(now()) @db.Timestamptz(6)
+  users         User        @relation(fields: [actor_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  submissions   submissions @relation(fields: [submission_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+model submissions {
+  id                  String            @id @db.Uuid
+  application_id      String            @unique @db.Uuid
+  cam_id              String            @db.Uuid
+  recipient           String
+  consent_id          String            @db.Uuid
+  actor_id            String            @db.Uuid
+  status              String            @default("PENDING")
+  provider_message_id String?           @unique
+  idempotency_key     String            @unique
+  sha256              String
+  mode                String
+  sent_at             DateTime?         @db.Timestamptz(6)
+  dispatch_at         DateTime?         @db.Timestamptz(6)
+  issue               String?
+  created_at          DateTime          @default(now()) @db.Timestamptz(6)
+  updated_at          DateTime          @default(now()) @db.Timestamptz(6)
+  mailbox_receipts    mailbox_receipts?
+  users               User              @relation(fields: [actor_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  applications        applications      @relation(fields: [application_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  cams                cams              @relation(fields: [cam_id, application_id], references: [id, application_id], onDelete: NoAction, onUpdate: NoAction)
+  consents            consents          @relation(fields: [consent_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
 }
 
 enum StaffRole {

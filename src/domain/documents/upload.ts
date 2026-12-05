@@ -44,8 +44,9 @@ export async function uploadPdf(actorId: string, applicationId: string, file: Fi
     await tx.workflow_events.create({ data: { id: eventId, application_id: applicationId, actor_id: actorId,
       type: "document.uploaded", correlation_id: randomUUID(), idempotency_key: eventKey,
       payload: { schemaVersion: 1, documentId: id, sha256, replacesId: replacesId ?? null } } });
-    await tx.jobs.create({ data: { id: randomUUID(), event_id: eventId, type: "document.inspect", idempotency_key: eventKey,
-      payload: { schemaVersion: 1, documentId: id } } });
+    // Use the database clock for queue eligibility, including with a remote/local-VM database.
+    await tx.$executeRaw`INSERT INTO jobs(id,event_id,type,idempotency_key,payload)
+      VALUES(${randomUUID()}::uuid,${eventId}::uuid,'document.inspect',${eventKey},${JSON.stringify({schemaVersion:1,documentId:id})}::jsonb)`;
     return { id, duplicate: false };
   }, { timeout: 15000 });
 }
