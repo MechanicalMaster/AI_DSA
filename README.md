@@ -22,7 +22,7 @@ pnpm dev
 
 Open [CreditOS staff access](http://127.0.0.1:3000). Select Admin or Analyst, enter its password and click Sign in. The page confirms your role and offers Sign out. The usernames are `demo-admin` and `demo-analyst`. Their separate generated passwords are in the local `.env` under `ADMIN_PASSWORD` and `ANALYST_PASSWORD`. Use separate browser profiles to test both roles. Each endpoint returns the authenticated staff record after checking the active account and current role in PostgreSQL.
 
-`env:init` generates secrets once and refuses to overwrite an existing file. Keep that file with the local database volume. The web server and database bind to loopback. Local staff authentication supports replay only. Run the worker in a second terminal with `pnpm worker`. It polls inspection jobs until interrupted. Use `pnpm worker --once` for a single polling pass.
+`env:init` generates secrets once and refuses to overwrite an existing file. Keep that file with the local database volume. The web server and database bind to loopback. Local staff accounts support the synthetic demo. Live mode requires configured model credentials. Run the worker in a second terminal with `pnpm worker`. It polls inspection and extraction jobs until interrupted. Use `pnpm worker --once` for a single polling pass.
 
 On subsequent starts use `docker compose up -d --wait postgres` and `pnpm dev`. To stop, interrupt the web process and run `docker compose stop postgres`. Running `pnpm db:seed` again preserves staff status. An operator can run `pnpm db:reset` to restore the two demo accounts' roles and active flags while preserving their IDs and other records.
 
@@ -60,3 +60,17 @@ Private local files live under `STORAGE_ROOT` (default `.private`), outside the 
 Encrypted, unreadable, active-content and excessive-page PDFs require a safe replacement. The upload API accepts optional `replaces_id` for a same-case replacement with preserved history. Rejected originals stay private. Restore the scanner before supplying a replacement. Credit-approved and later cases require review before accepting new documents.
 
 The T04 tests inject scanner results only in their isolated temporary storage/database. They verify quarantine, lease recovery and private download guards. They do not establish actual malware-scanner success.
+
+## Extraction and source review (T05)
+
+After inspection reaches READY, the worker queues extraction. Each parsed field includes its source page, verbatim quote, original unit, normalized value and confidence. Open **Source page** to inspect searchable text from that exact PDF page. The model output and original assertions remain distinct from the analyst's selected values.
+
+As Admin, choose an analyst on the case and click **Assign analyst**. Sign in as that analyst to review and **Select fact**. Unknown values and confidence below 90% require further evidence. Conflicting assertions remain visible. Selection checks the current case version and rejects replaced source documents.
+
+MODE=replay makes no model network calls. To use a recorded response, set REPLAY_EXTRACTION_DIR to a private directory containing files named <PDF-SHA256>.json. Each recording has {"sha256":"<PDF-SHA256>","output":<extraction-schema-output>}. Output must pass the same schema, entity and evidence checks as live output. Missing or invalid recordings produce manual review. The application never reads expected-results.json.
+
+For real model extraction set MODE=live, LLM_API_KEY and LLM_MODEL in the private environment, using an approved model that supports PDF input and structured output. Restart the server and worker. ClamAV must scan each upload successfully first. The adapter submits the actual synthetic PDF to the OpenAI Responses API and validates its structured response. Schema/evidence-invalid results are retried once, then require manual review.
+
+After correcting configuration, **Retry extraction** requeues a failed extraction. New attempts have separate model-run metadata. Model run IDs, prompt/schema versions, mode, input hash, provider ID, duration and outcome are retained. Source content and model keys are excluded from logs.
+
+Financial calculations and credit approvals remain pending their subsequent tasks. A09's real-model exactness gate requires an actual configured model run. Replay tests establish persistence and validation behaviour.

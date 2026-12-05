@@ -1,0 +1,114 @@
+import { randomUUID, createHash } from "node:crypto";
+import { readFile } from "node:fs/promises";
+import { z } from "zod";
+import pg from "pg";
+import { objectPath } from "../adapters/private-storage";
+import { pdfPages } from "../adapters/pdf-pages";
+import { extractionAdapter, ExtractionAdapter, ExtractionUnavailable, promptVersion } from "../adapters/extraction";
+import { validateExtraction, normalizedValue, Extraction } from "../domain/extraction/schema";
+import { jobConnection } from "./document-jobs";
+
+export async function claimExtractionJob(db: pg.Client) {
+  await db.query(`WITH expired AS (
+    UPDATE jobs SET status='MANUAL_REVIEW',lease_token=NULL,lease_until=NULL,last_error='Extraction lease exhausted'
+    WHERE type='document.extract' AND status='RUNNING' AND lease_until<now() AND attempt>=3 RETURNING payload
+  ) UPDATE documents SET extraction_status='MANUAL_REVIEW',issue='Extraction interrupted. Request a retry.'
+    WHERE id::text IN (SELECT payload->>'documentId' FROM expired) AND extraction_status='PENDING'`);
+  return (await db.query(`WITH candidate AS (
+    SELECT id FROM jobs WHERE type='document.extract' AND attempt<3 AND
+    ((status='PENDING' AND run_after<=now()) OR (status='RUNNING' AND lease_until<now()))
+    ORDER BY run_after,id FOR UPDATE SKIP LOCKED LIMIT 1
+  ) UPDATE jobs SET status='RUNNING',attempt=attempt+1,lease_until=now()+interval '60 seconds',
+    lease_token=$1,updated_at=now() FROM candidate WHERE jobs.id=candidate.id RETURNING jobs.*`,[randomUUID()])).rows[0];
+}
+
+export async function processExtractionJob(job: {id:string;lease_token:string;payload:unknown},
+  adapter: ExtractionAdapter = extractionAdapter) {
+  const db = await jobConnection();
+  let documentId: string | undefined;
+  let runId: string | undefined;
+  const heartbeat = setInterval(() => { void db.query(
+    "UPDATE jobs SET lease_until=now()+interval '60 seconds' WHERE id=$1 AND lease_token=$2 AND status='RUNNING' AND lease_until>now()",
+    [job.id,job.lease_token]).catch(()=>{}); },15000);
+  try {
+    documentId = z.object({schemaVersion:z.literal(1),documentId:z.uuid()}).parse(job.payload).documentId;
+    const doc = (await db.query(`SELECT d.*, b.display_name FROM documents d
+      JOIN applications a ON a.id=d.application_id JOIN borrowers b ON b.id=a.borrower_id WHERE d.id=$1`,[documentId])).rows[0];
+    if (!doc || doc.status !== "READY") throw new Error("Scanned document required");
+    if (doc.extraction_status === "PARSED") {
+      await db.query("UPDATE jobs SET status='SUCCEEDED',lease_token=NULL,lease_until=NULL WHERE id=$1 AND lease_token=$2 AND lease_until>now()",[job.id,job.lease_token]);
+      return;
+    }
+    const bytes = await readFile(objectPath(doc.object_key));
+    if (createHash("sha256").update(bytes).digest("hex") !== doc.sha256) throw new Error("Integrity mismatch");
+    const pages = await pdfPages(bytes);
+    let extraction: Extraction | undefined;
+    for (let attempt=0;attempt<2;attempt++) {
+      runId=randomUUID();
+      const started=Date.now();
+      await db.query(`INSERT INTO model_runs(id,case_id,document_id,model,mode,prompt_version,schema_version,input_hash,status)
+        VALUES($1,$2,$3,$4,$5,$6,1,$7,'RUNNING')`,
+        [runId,doc.application_id,doc.id,process.env.MODE==="live" ? process.env.LLM_MODEL : "recorded-replay",
+          process.env.MODE==="live" ? "live":"replay",promptVersion,doc.sha256]);
+      try {
+        const output=await adapter({pdf:bytes,hash:doc.sha256,pages,retry:attempt>0});
+        await db.query("UPDATE model_runs SET provider_id=$1,duration_ms=$2 WHERE id=$3",[output.providerId,Date.now()-started,runId]);
+        extraction=validateExtraction(output.raw,pages,doc.display_name);
+        break;
+      } catch (error) {
+        await db.query("UPDATE model_runs SET status=$1,duration_ms=$2 WHERE id=$3",
+          [error instanceof ExtractionUnavailable ? "ERROR":"INVALID",Date.now()-started,runId]);
+        if (error instanceof ExtractionUnavailable || attempt===1) throw error;
+      }
+    }
+    if (!extraction) throw new Error("Extraction invalid");
+    await db.query("BEGIN");
+    const owned=(await db.query("SELECT id FROM jobs WHERE id=$1 AND lease_token=$2 AND status='RUNNING' AND lease_until>now() FOR UPDATE",[job.id,job.lease_token])).rowCount;
+    if (!owned) {
+      await db.query("UPDATE model_runs SET status='STALE' WHERE id=$1",[runId]);
+      await db.query("COMMIT"); return;
+    }
+    const app=(await db.query("SELECT state FROM applications WHERE id=$1 FOR UPDATE",[doc.application_id])).rows[0];
+    const current=(await db.query("SELECT * FROM documents WHERE id=$1 FOR UPDATE",[doc.id])).rows[0];
+    const replaced=(await db.query("SELECT id FROM documents WHERE replaces_id=$1",[doc.id])).rowCount;
+    if (current.sha256!==doc.sha256 || current.version!==doc.version || current.status!=="READY" || replaced ||
+        !["DRAFT","ONBOARDING","COLLECTING","ASSESSING","CREDIT_REVIEW"].includes(app.state)) {
+      await db.query("UPDATE model_runs SET status='STALE' WHERE id=$1",[runId]);
+      await db.query("UPDATE jobs SET status='MANUAL_REVIEW',last_error='Stale extraction discarded',lease_token=NULL,lease_until=NULL WHERE id=$1",[job.id]);
+      await db.query("COMMIT"); return;
+    }
+    for (const [index,text] of pages.entries()) await db.query(
+      "INSERT INTO document_pages(document_id,page,text,source_hash) VALUES($1,$2,$3,$4) ON CONFLICT DO NOTHING",[doc.id,index+1,text,doc.sha256]);
+    for (const field of extraction.fields) {
+      const evidenceId=randomUUID();
+      await db.query(`INSERT INTO evidence(id,application_id,source_kind,source_id,document_id,source_hash,locator,quote)
+        VALUES($1,$2,'DOCUMENT',$3,$3,$4,$5,$6)`,
+        [evidenceId,doc.application_id,doc.id,doc.sha256,{schemaVersion:1,page:field.page},field.quote]);
+      await db.query(`INSERT INTO facts(id,application_id,key,entity_key,period,value_json,unit,origin,status,evidence_id,model_run_id)
+        VALUES($1,$2,$3,$4,$5,$6,$7,'EXTRACTED',$8,$9,$10)`,
+        [randomUUID(),doc.application_id,field.key,doc.application_id,field.period,
+          {schemaVersion:1,value:normalizedValue(field),sourceValue:field.value,sourceUnit:field.unit,confidence:field.confidence},
+          field.unit==="INR_LAKH"?"INR":field.unit,field.value===null?"UNKNOWN":"REVIEW_REQUIRED",evidenceId,runId]);
+    }
+    await db.query("UPDATE documents SET extraction_status='PARSED',type=$1,entity=$2,period=$3,issue=NULL,updated_at=now() WHERE id=$4",
+      [extraction.docType,extraction.entity,extraction.period,doc.id]);
+    await db.query("UPDATE applications SET version=version+1,updated_at=now() WHERE id=$1",[doc.application_id]);
+    const eventId=randomUUID();
+    await db.query(`INSERT INTO workflow_events(id,application_id,actor_id,type,correlation_id,causation_id,payload,idempotency_key)
+      SELECT $1,$2,actor_id,'document.parsed',correlation_id,id,$3,$4 FROM workflow_events WHERE id=(SELECT event_id FROM jobs WHERE id=$5)`,
+      [eventId,doc.application_id,{schemaVersion:1,documentId:doc.id,modelRunId:runId,mode:process.env.MODE==="live"?"live":"replay"},"parsed/"+doc.id,job.id]);
+    await db.query(`INSERT INTO jobs(id,event_id,type,payload,idempotency_key) VALUES($1,$2,'document.parsed',$3,$4)`,
+      [randomUUID(),eventId,{schemaVersion:1,applicationId:doc.application_id,documentId:doc.id},"parsed/"+doc.id]);
+    await db.query("UPDATE model_runs SET status='SUCCEEDED' WHERE id=$1",[runId]);
+    await db.query("UPDATE jobs SET status='SUCCEEDED',lease_token=NULL,lease_until=NULL WHERE id=$1",[job.id]);
+    await db.query("COMMIT");
+  } catch {
+    await db.query("ROLLBACK");
+    if (runId) await db.query("UPDATE model_runs SET status='ERROR' WHERE id=$1 AND status='RUNNING'",[runId]);
+    await db.query(`WITH failed AS (
+      UPDATE jobs SET status='MANUAL_REVIEW',last_error='Extraction unavailable or invalid. Check configuration and source evidence.',
+      lease_token=NULL,lease_until=NULL WHERE id=$1 AND lease_token=$2 AND status='RUNNING' AND lease_until>now() RETURNING id
+    ) UPDATE documents SET extraction_status='MANUAL_REVIEW',issue='Extraction needs review. Replay recordings or live model configuration may be missing.'
+      WHERE id=$3 AND extraction_status<>'PARSED' AND EXISTS(SELECT 1 FROM failed)`,[job.id,job.lease_token,documentId??null]);
+  } finally { clearInterval(heartbeat); await db.end(); }
+}

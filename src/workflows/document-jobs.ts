@@ -62,6 +62,17 @@ export async function processDocumentJob(job: { id: string; lease_token: string;
     const owned = (await db.query("SELECT id FROM jobs WHERE id=$1 AND lease_token=$2 AND status='RUNNING' AND lease_until>now() FOR UPDATE", [job.id,job.lease_token])).rowCount;
     if (owned) {
       await db.query("UPDATE documents SET status=$1,issue=$2,page_count=$3,updated_at=now() WHERE id=$4 AND status='QUARANTINED'", [status,issue,pages,documentId]);
+      if (status === "READY") {
+        const eventId = randomUUID();
+        const eventKey = "ready/" + documentId;
+        await db.query(`INSERT INTO workflow_events(id,application_id,actor_id,type,correlation_id,causation_id,payload,idempotency_key)
+          SELECT $1,application_id,actor_id,'document.ready',correlation_id,id,$2,$3
+          FROM workflow_events WHERE id=(SELECT event_id FROM jobs WHERE id=$4)
+          ON CONFLICT(idempotency_key) DO NOTHING`, [eventId,{schemaVersion:1,documentId},eventKey,job.id]);
+        await db.query(`INSERT INTO jobs(id,event_id,type,payload,idempotency_key)
+          SELECT $1,id,'document.extract',$2,$3 FROM workflow_events WHERE idempotency_key=$3
+          ON CONFLICT(idempotency_key) DO NOTHING`, [randomUUID(),{schemaVersion:1,documentId},eventKey]);
+      }
       await db.query("UPDATE jobs SET status=$1,lease_token=NULL,lease_until=NULL,updated_at=now() WHERE id=$2", [status === "READY" ? "SUCCEEDED" : "MANUAL_REVIEW",job.id]);
     }
     await db.query("COMMIT");

@@ -1,0 +1,53 @@
+"use server";
+import { cookies } from "next/headers";
+import { redirect } from "next/navigation";
+import { revalidatePath } from "next/cache";
+import { staffFromTicket } from "../../../server/staff";
+import { selectFact } from "../../../domain/facts/select";
+import { database } from "../../../server/db";
+import { visibleCase } from "../../../domain/applications/cases";
+import { z } from "zod";
+
+export async function chooseFact(form:FormData) {
+  const appId=z.uuid().parse(form.get("applicationId"));
+  const staff=await staffFromTicket((await cookies()).get("staff")?.value);
+  if(!staff) redirect("/");
+  try { await selectFact(staff.id,appId,String(form.get("factId")),Number(form.get("expectedVersion"))); }
+  catch { redirect("/applications/"+appId+"?review=failed"); }
+  revalidatePath("/applications/"+appId);
+  redirect("/applications/"+appId);
+}
+
+export async function assignAnalyst(form:FormData) {
+  const appId=z.uuid().parse(form.get("applicationId"));
+  const analystId=z.uuid().parse(form.get("analystId"));
+  const staff=await staffFromTicket((await cookies()).get("staff")?.value);
+  if(!staff) redirect("/");
+  if(staff.role!=="ADMIN" || !await visibleCase(staff.id,appId)) redirect("/");
+  await database().$transaction(async tx=>{
+    const analyst=await tx.user.findFirst({where:{id:analystId,tenantId:staff.tenantId,active:true,role:"ANALYST"}});
+    if(!analyst) throw new Error("Analyst unavailable");
+    const changed=await tx.applications.updateMany({where:{id:appId,tenant_id:staff.tenantId,version:Number(form.get("expectedVersion"))},
+      data:{analyst_id:analyst.id,version:{increment:1},updated_at:new Date()}});
+    if(changed.count!==1) throw new Error("Case changed");
+    await tx.workflow_events.create({data:{id:crypto.randomUUID(),application_id:appId,actor_id:staff.id,
+      type:"analyst.assigned",correlation_id:crypto.randomUUID(),idempotency_key:crypto.randomUUID(),
+      payload:{schemaVersion:1,analystId}}});
+  });
+  revalidatePath("/applications/"+appId);
+}
+
+export async function retryExtraction(form:FormData) {
+  const docId=z.uuid().parse(form.get("documentId"));
+  const staff=await staffFromTicket((await cookies()).get("staff")?.value);
+  if(!staff) redirect("/");
+  const doc=await database().documents.findUnique({where:{id:docId}});
+  if(!doc || !await visibleCase(staff.id,doc.application_id)) redirect("/");
+  await database().$transaction(async tx=>{
+    const job=await tx.jobs.findUnique({where:{idempotency_key:"ready/"+docId}});
+    if(doc.status!=="READY" || doc.extraction_status==="PARSED" || !job || job.status!=="MANUAL_REVIEW") return;
+    await tx.jobs.updateMany({where:{id:job.id,status:"MANUAL_REVIEW"},data:{status:"PENDING",attempt:0,run_after:new Date(),last_error:null}});
+    await tx.documents.update({where:{id:docId},data:{extraction_status:"PENDING",issue:null}});
+  });
+  revalidatePath("/applications/"+doc.application_id);
+}

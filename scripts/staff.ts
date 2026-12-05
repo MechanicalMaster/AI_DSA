@@ -4,6 +4,7 @@ import { database } from "../src/server/db";
 
 const action = process.argv[2];
 if (action !== "seed" && action !== "reset") throw new Error("Expected seed or reset");
+if (replayConfig().MODE !== "replay") throw new Error("Staff seed/reset requires replay mode");
 assertDemoTarget(replayConfig().DATABASE_URL);
 const db = database();
 const tenantId = "c0ed1700-0000-4000-8000-000000000001";

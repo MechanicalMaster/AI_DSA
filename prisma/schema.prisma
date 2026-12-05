@@ -38,6 +38,7 @@ model applications {
   evidence         evidence[]
   fact_selections  fact_selections[]
   facts            facts[]
+  model_runs       model_runs[]
   workflow_events  workflow_events[]
 
   @@unique([id, tenant_id])
@@ -101,9 +102,11 @@ model facts {
   evidence_id     String?           @db.Uuid
   supersedes_id   String?           @db.Uuid
   created_at      DateTime          @default(now()) @db.Timestamptz(6)
+  model_run_id    String?           @db.Uuid
   fact_selections fact_selections[]
   applications    applications      @relation(fields: [application_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
   evidence        evidence?         @relation(fields: [evidence_id, application_id], references: [id, application_id], onDelete: NoAction, onUpdate: NoAction)
+  model_runs      model_runs?       @relation(fields: [model_run_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
   facts           facts?            @relation("factsTofacts", fields: [supersedes_id, application_id], references: [id, application_id], onDelete: NoAction, onUpdate: NoAction)
   other_facts     facts[]           @relation("factsTofacts")
 
@@ -147,29 +150,61 @@ model workflow_events {
 
 /// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
 model documents {
-  id              String       @id @db.Uuid
-  application_id  String       @db.Uuid
-  type            String       @default("UNKNOWN")
-  sha256          String
-  object_key      String       @unique
-  status          String       @default("QUARANTINED")
-  version         Int          @default(1)
-  replaces_id     String?      @db.Uuid
-  mime            String
-  size            Int
-  entity          String?
-  period          String?
-  page_count      Int?
-  issue           String?
-  created_at      DateTime     @default(now()) @db.Timestamptz(6)
-  updated_at      DateTime     @default(now()) @db.Timestamptz(6)
-  applications    applications @relation(fields: [application_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
-  documents       documents?   @relation("documentsTodocuments", fields: [replaces_id, application_id], references: [id, application_id], onDelete: NoAction, onUpdate: NoAction)
-  other_documents documents[]  @relation("documentsTodocuments")
-  evidence        evidence[]
+  id                String           @id @db.Uuid
+  application_id    String           @db.Uuid
+  type              String           @default("UNKNOWN")
+  sha256            String
+  object_key        String           @unique
+  status            String           @default("QUARANTINED")
+  version           Int              @default(1)
+  replaces_id       String?          @db.Uuid
+  mime              String
+  size              Int
+  entity            String?
+  period            String?
+  page_count        Int?
+  issue             String?
+  created_at        DateTime         @default(now()) @db.Timestamptz(6)
+  updated_at        DateTime         @default(now()) @db.Timestamptz(6)
+  extraction_status String           @default("PENDING")
+  document_pages    document_pages[]
+  applications      applications     @relation(fields: [application_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  documents         documents?       @relation("documentsTodocuments", fields: [replaces_id, application_id], references: [id, application_id], onDelete: NoAction, onUpdate: NoAction)
+  other_documents   documents[]      @relation("documentsTodocuments")
+  evidence          evidence[]
+  model_runs        model_runs[]
 
   @@unique([application_id, sha256])
   @@unique([id, application_id])
+}
+
+model document_pages {
+  document_id String    @db.Uuid
+  page        Int
+  text        String
+  source_hash String
+  documents   documents @relation(fields: [document_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+
+  @@id([document_id, page])
+}
+
+model model_runs {
+  id             String       @id @db.Uuid
+  case_id        String       @db.Uuid
+  document_id    String       @db.Uuid
+  purpose        String       @default("EXTRACTION")
+  model          String
+  mode           String
+  prompt_version String
+  schema_version Int
+  input_hash     String
+  status         String
+  duration_ms    Int?
+  provider_id    String?
+  created_at     DateTime     @default(now()) @db.Timestamptz(6)
+  facts          facts[]
+  applications   applications @relation(fields: [case_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  documents      documents    @relation(fields: [document_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
 }
 
 enum StaffRole {

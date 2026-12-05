@@ -22,7 +22,7 @@ async function signOut() {
 export default async function Home({ searchParams }: { searchParams: Promise<{error?: string}> }) {
   const staff = await staffFromTicket((await cookies()).get("staff")?.value);
   return <main style={{maxWidth: 460, margin: "12vh auto", padding: 24, fontFamily: "system-ui"}}>
-    <p>CreditOS · Local replay</p>
+    <p>CreditOS · Synthetic demo</p>
     {staff ? <>
       <h1>Staff access confirmed</h1>
       <p>Signed in as {staff.role === "ADMIN" ? "Admin" : "Analyst"}.</p>
