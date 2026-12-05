@@ -1,10 +1,16 @@
 import "dotenv/config";
-import { database } from "./server/db";
+import { setTimeout } from "node:timers/promises";
+import { jobConnection, claimDocumentJob, processDocumentJob } from "./workflows/document-jobs";
 
-const db = database();
+let stopping = false;
+process.on("SIGTERM", () => { stopping = true; });
+process.on("SIGINT", () => { stopping = true; });
+const db = await jobConnection();
 try {
-  await db.user.count();
-  console.log("Replay worker startup check passed. Staff database is reachable.");
-} finally {
-  await db.$disconnect();
-}
+  do {
+    const job = await claimDocumentJob(db);
+    if (job) await processDocumentJob(job);
+    if (process.argv.includes("--once")) break;
+    if (!job) await setTimeout(1000);
+  } while (!stopping);
+} finally { await db.end(); }

@@ -1,0 +1,51 @@
+import { randomUUID, createHash } from "node:crypto";
+import { z } from "zod";
+import { database } from "../../server/db";
+import { storePdf } from "../../adapters/private-storage";
+import { WorkflowError } from "../../workflows/transition";
+
+export async function uploadPdf(actorId: string, applicationId: string, file: File, key: string, replacesId?: string) {
+  if (!z.uuid().safeParse(applicationId).success) throw new WorkflowError(404, "Case unavailable");
+  if (!key || key.length > 200) throw new WorkflowError(400, "Idempotency-Key required");
+  if (replacesId && !z.uuid().safeParse(replacesId).success) throw new WorkflowError(400, "Invalid replacement");
+  if (!file.name.toLowerCase().endsWith(".pdf") || file.type !== "application/pdf" || file.size < 1 || file.size > 20 * 1024 * 1024)
+    throw new WorkflowError(400, "Upload a PDF of up to 20 MB.");
+  const bytes = Buffer.from(await file.arrayBuffer());
+  if (bytes.subarray(0,5).toString() !== "%PDF-") throw new WorkflowError(400, "Invalid PDF signature.");
+  const sha256 = createHash("sha256").update(bytes).digest("hex");
+  return database().$transaction(async tx => {
+    const actor = await tx.user.findFirst({ where: { id: actorId, active: true } });
+    if (!actor) throw new WorkflowError(401, "Sign in required.");
+    const apps = await tx.$queryRaw<{ id: string; tenant_id: string; analyst_id: string | null; state: string }[]>`
+      SELECT * FROM applications WHERE id=${applicationId}::uuid FOR UPDATE`;
+    const app = apps[0];
+    if (!app || app.tenant_id !== actor.tenantId || (actor.role !== "ADMIN" && app.analyst_id !== actor.id))
+      throw new WorkflowError(404, "Case unavailable.");
+    const eventKey = "upload/" + key;
+    await tx.$queryRaw`SELECT pg_advisory_xact_lock(hashtextextended(${eventKey},0))::text`;
+    const previous = await tx.workflow_events.findUnique({ where: { idempotency_key: eventKey } });
+    if (previous) {
+      const payload = previous.payload as { documentId: string; sha256: string; replacesId: string | null };
+      if (previous.application_id !== applicationId || previous.actor_id !== actorId || payload.sha256 !== sha256 || payload.replacesId !== (replacesId ?? null))
+        throw new WorkflowError(409, "Idempotency key already used.");
+      return { id: payload.documentId, duplicate: true };
+    }
+    if (!["DRAFT","ONBOARDING","COLLECTING","ASSESSING","CREDIT_REVIEW"].includes(app.state))
+      throw new WorkflowError(422, "Document changes require credit review.");
+    const duplicate = await tx.documents.findUnique({ where: { application_id_sha256: { application_id: applicationId, sha256 } } });
+    if (duplicate) return { id: duplicate.id, duplicate: true };
+    const replacement = replacesId ? await tx.documents.findFirst({ where: { id: replacesId, application_id: applicationId } }) : null;
+    if (replacesId && !replacement) throw new WorkflowError(404, "Replacement unavailable.");
+    const id = randomUUID(), eventId = randomUUID(), objectKey = applicationId + "/" + sha256 + ".pdf";
+    await storePdf(objectKey, bytes);
+    await tx.documents.create({ data: { id, application_id: applicationId, sha256, object_key: objectKey,
+      mime: "application/pdf", size: file.size, replaces_id: replacesId, version: (replacement?.version ?? 0) + 1 } });
+    await tx.applications.update({ where: { id: applicationId }, data: { version: { increment: 1 }, updated_at: new Date() } });
+    await tx.workflow_events.create({ data: { id: eventId, application_id: applicationId, actor_id: actorId,
+      type: "document.uploaded", correlation_id: randomUUID(), idempotency_key: eventKey,
+      payload: { schemaVersion: 1, documentId: id, sha256, replacesId: replacesId ?? null } } });
+    await tx.jobs.create({ data: { id: randomUUID(), event_id: eventId, type: "document.inspect", idempotency_key: eventKey,
+      payload: { schemaVersion: 1, documentId: id } } });
+    return { id, duplicate: false };
+  }, { timeout: 15000 });
+}
