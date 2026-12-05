@@ -1,0 +1,193 @@
+{
+  "currency": "INR",
+  "as_of": "2026-04-01",
+  "financials": {
+    "FY25": {
+      "revenue": 54000000,
+      "cogs": 43200000,
+      "opex": 6500000,
+      "ebitda": 4300000,
+      "depreciation": 500000,
+      "ebit": 3800000,
+      "interest": 1200000,
+      "pbt": 2600000,
+      "tax": 700000,
+      "pat": 1900000,
+      "cash": 5000000,
+      "receivables": 4000000,
+      "inventory": 7000000,
+      "other_current_assets": 1000000,
+      "fixed_assets": 6000000,
+      "current_assets": 17000000,
+      "total_assets": 23000000,
+      "trade_payables": 5500000,
+      "cc_outstanding": 4000000,
+      "other_current_liabilities": 1500000,
+      "current_liabilities": 11000000,
+      "long_term_debt": 5000000,
+      "equity": 7000000,
+      "total_liabilities_equity": 23000000
+    },
+    "FY26": {
+      "revenue": 62000000,
+      "cogs": 49600000,
+      "opex": 7500000,
+      "ebitda": 4900000,
+      "depreciation": 600000,
+      "ebit": 4300000,
+      "interest": 1400000,
+      "pbt": 2900000,
+      "tax": 800000,
+      "pat": 2100000,
+      "cash": 1200000,
+      "receivables": 9800000,
+      "inventory": 8200000,
+      "other_current_assets": 800000,
+      "fixed_assets": 7000000,
+      "current_assets": 20000000,
+      "total_assets": 27000000,
+      "trade_payables": 6500000,
+      "cc_outstanding": 4500000,
+      "other_current_liabilities": 1900000,
+      "current_liabilities": 12900000,
+      "long_term_debt": 5000000,
+      "equity": 9100000,
+      "total_liabilities_equity": 27000000
+    }
+  },
+  "ratios": {
+    "revenue_growth": 0.14814814814814814,
+    "ebitda_margin": 0.07903225806451612,
+    "current_ratio": 1.550387596899225,
+    "debt_equity": 1.043956043956044,
+    "interest_coverage": 3.0714285714285716
+  },
+  "bank_monthly": [
+    {
+      "month": "2025-04",
+      "opening": 5000000,
+      "credits": 4800000,
+      "debits": 5800000,
+      "closing": 4000000
+    },
+    {
+      "month": "2025-05",
+      "opening": 4000000,
+      "credits": 4800000,
+      "debits": 6300000,
+      "closing": 2500000
+    },
+    {
+      "month": "2025-06",
+      "opening": 2500000,
+      "credits": 4800000,
+      "debits": 6400000,
+      "closing": 900000
+    },
+    {
+      "month": "2025-07",
+      "opening": 900000,
+      "credits": 4800000,
+      "debits": 3100000,
+      "closing": 2600000
+    },
+    {
+      "month": "2025-08",
+      "opening": 2600000,
+      "credits": 4800000,
+      "debits": 3300000,
+      "closing": 4100000
+    },
+    {
+      "month": "2025-09",
+      "opening": 4100000,
+      "credits": 5000000,
+      "debits": 3700000,
+      "closing": 5400000
+    },
+    {
+      "month": "2025-10",
+      "opening": 5400000,
+      "credits": 4500000,
+      "debits": 5200000,
+      "closing": 4700000
+    },
+    {
+      "month": "2025-11",
+      "opening": 4700000,
+      "credits": 4300000,
+      "debits": 5000000,
+      "closing": 4000000
+    },
+    {
+      "month": "2025-12",
+      "opening": 4000000,
+      "credits": 4100000,
+      "debits": 4800000,
+      "closing": 3300000
+    },
+    {
+      "month": "2026-01",
+      "opening": 3300000,
+      "credits": 5800000,
+      "debits": 6500000,
+      "closing": 2600000
+    },
+    {
+      "month": "2026-02",
+      "opening": 2600000,
+      "credits": 6000000,
+      "debits": 6700000,
+      "closing": 1900000
+    },
+    {
+      "month": "2026-03",
+      "opening": 1900000,
+      "credits": 6200000,
+      "debits": 6900000,
+      "closing": 1200000
+    }
+  ],
+  "gst_monthly": {
+    "2025-04": 5000000,
+    "2025-05": 5200000,
+    "2025-06": 5300000,
+    "2025-07": 5500000,
+    "2025-08": 5500000,
+    "2025-09": 6000000,
+    "2025-10": 5800000,
+    "2025-11": 5700000,
+    "2025-12": 5800000,
+    "2026-01": 5600000,
+    "2026-02": 5700000,
+    "2026-03": 5900000
+  },
+  "gst_total_inr": 67000000,
+  "raw_variance_inr": 5000000,
+  "raw_variance_fraction": 0.08064516129032258,
+  "residual_after_review_inr": 0,
+  "forecast_assumptions": {
+    "method": "repeat prior matching calendar months Apr-Sep in six 30-day buckets",
+    "opening_cash_inr": 1200000,
+    "minimum_reserve_inr": 600000,
+    "verified_undrawn_headroom_inr": 500000
+  },
+  "forecast_closing_inr": [
+    200000,
+    -1300000,
+    -2900000,
+    -1200000,
+    300000,
+    1600000
+  ],
+  "peak_deficit_inr": 2900000,
+  "recommended_amount_inr": 3000000,
+  "requested_amount_inr": 3000000,
+  "policy_results": {
+    "R1": "PASS",
+    "R2": "PASS",
+    "R3": "PASS",
+    "R4": "PASS",
+    "R5": "PASS"
+  }
+}

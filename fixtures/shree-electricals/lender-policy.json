@@ -1,0 +1,46 @@
+{
+  "lender": "Fictional Bank A",
+  "product": "Inventory dealer finance",
+  "version": 1,
+  "currency": "INR",
+  "terms": {
+    "annual_rate_pct": 14,
+    "tenor_days": 180,
+    "indicative_only": true
+  },
+  "rules": [
+    {
+      "id": "R1",
+      "field": "vintage_years",
+      "op": "gte",
+      "value": 3
+    },
+    {
+      "id": "R2",
+      "field": "revenue_fy26_inr",
+      "op": "gte",
+      "value": 30000000
+    },
+    {
+      "id": "R3",
+      "field": "requested_amount_inr",
+      "op": "between",
+      "value": [
+        2500000,
+        10000000
+      ]
+    },
+    {
+      "id": "R4",
+      "field": "debt_equity",
+      "op": "lte",
+      "value": 2
+    },
+    {
+      "id": "R5",
+      "field": "category",
+      "op": "eq",
+      "value": "Electrical goods dealer"
+    }
+  ]
+}
