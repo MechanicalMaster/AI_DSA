@@ -40,3 +40,11 @@ python3 fixtures/shree-electricals/verify.py
 The browser suite requires the production build, the local Compose service and free port 3319. It creates a temporary database, migrates it, seeds twice, checks worker startup, exercises staff authentication and reset, then drops the test database. With Google Chrome installed, `PLAYWRIGHT_CHANNEL=chrome pnpm test:e2e` uses that browser.
 
 See [T00 decisions](docs/T00.md) and the [T01 test record](docs/T01.md) for scope, integration prerequisites and results.
+
+## Manual case skeleton (T03)
+
+Sign in as Admin and choose **View applications**, then enter a synthetic business name and click **Create case**. The persisted detail page shows its DRAFT state, ID, version, outstanding work and creation timeline. **Download placeholder PDF** renders those case details through headless Chromium. Repeating the same creation request reopens the original case.
+
+Install the renderer with `pnpm exec playwright install chromium` after installing dependencies. Alternatively set `PDF_BROWSER_CHANNEL=chrome` in the local environment to use installed Chrome. A rendering failure returns a retryable error while preserving the case.
+
+The analyst sees only assigned cases. Manual cases start unassigned, and this skeleton collects only the business name. The requested amount remains unknown.
