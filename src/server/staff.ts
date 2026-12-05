@@ -1,4 +1,4 @@
-import { createHash, timingSafeEqual } from "node:crypto";
+import { createHash, createHmac, timingSafeEqual } from "node:crypto";
 import { replayConfig } from "./config";
 import { database } from "./db";
 
@@ -13,12 +13,37 @@ export async function authenticate(header: string | null) {
   const separator = decoded.indexOf(":");
   if (separator < 0) return null;
   const subject = decoded.slice(0, separator);
+  return verifyPassword(subject, decoded.slice(separator + 1));
+}
+
+export async function verifyPassword(subject: string, supplied: string) {
   const config = replayConfig();
   const password = subject === "demo-admin" ? config.ADMIN_PASSWORD :
     subject === "demo-analyst" ? config.ANALYST_PASSWORD : undefined;
-  if (!password || !timingSafeEqual(digest(password), digest(decoded.slice(separator + 1)))) return null;
+  if (!password || !timingSafeEqual(digest(password), digest(supplied))) return null;
+  return activeStaff(subject);
+}
+
+function activeStaff(subject: string) {
   return database().user.findFirst({
     where: { authSubject: subject, active: true },
     select: { id: true, tenantId: true, role: true },
   });
+}
+
+function sign(payload: string) {
+  return createHmac("sha256", replayConfig().SESSION_SECRET).update(payload).digest("hex");
+}
+
+export function staffTicket(subject: string) {
+  const payload = subject + "." + (Date.now() + 30 * 60_000);
+  return payload + "." + sign(payload);
+}
+
+export async function staffFromTicket(ticket?: string) {
+  const match = /^(demo-admin|demo-analyst)\.(\d{13})\.([a-f0-9]{64})$/.exec(ticket ?? "");
+  if (!match || Number(match[2]) <= Date.now()) return null;
+  const expected = sign(match[1] + "." + match[2]);
+  if (!timingSafeEqual(Buffer.from(expected), Buffer.from(match[3]))) return null;
+  return activeStaff(match[1]);
 }

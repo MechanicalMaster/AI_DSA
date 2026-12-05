@@ -13,11 +13,20 @@ function credentials(subject: string, password: string) {
 
 test.afterAll(async () => { await database().$disconnect(); });
 
-test("browser can enter the admin area with its own credentials", async ({ browser }) => {
-  const page = await browser.newPage({ httpCredentials: { username: "demo-admin", password: config.ADMIN_PASSWORD } });
-  await page.goto("http://127.0.0.1:3319");
-  await page.getByRole("link", { name: "Admin access" }).click();
-  await expect(page.locator("body")).toContainText('"role":"ADMIN"');
+test("browser can enter the admin area with its own credentials", async ({ page }) => {
+  await page.goto("/api/staff/admin");
+  await page.getByLabel("Password").fill("incorrect");
+  await page.getByRole("button", { name: "Sign in" }).click();
+  await expect(page.getByRole("main").getByRole("alert")).toContainText("Sign-in failed");
+  await page.getByLabel("Password").fill(config.ADMIN_PASSWORD);
+  await page.getByRole("button", { name: "Sign in" }).click();
+  await expect(page.getByText("Signed in as Admin.")).toBeVisible();
+  await page.reload();
+  await expect(page.getByText("Signed in as Admin.")).toBeVisible();
+  expect(await page.evaluate(async () => (await fetch("/api/staff/admin")).status)).toBe(200);
+  expect(await page.evaluate(async () => (await fetch("/api/staff/analyst")).status)).toBe(403);
+  await page.getByRole("button", { name: "Sign out" }).click();
+  await expect(page.getByRole("heading", { name: "Staff sign-in" })).toBeVisible();
   await page.close();
 });
 

@@ -20,7 +20,7 @@ pnpm worker
 pnpm dev
 ```
 
-Open [CreditOS staff access](http://127.0.0.1:3000). Select Admin or Analyst and sign in using browser HTTP Basic authentication. The usernames are `demo-admin` and `demo-analyst`. Their separate generated passwords are in the local `.env` under `ADMIN_PASSWORD` and `ANALYST_PASSWORD`. Use separate browser profiles to test both roles. Each endpoint returns the authenticated staff record after checking the active account and current role in PostgreSQL.
+Open [CreditOS staff access](http://127.0.0.1:3000). Select Admin or Analyst, enter its password and click Sign in. The page confirms your role and offers Sign out. The usernames are `demo-admin` and `demo-analyst`. Their separate generated passwords are in the local `.env` under `ADMIN_PASSWORD` and `ANALYST_PASSWORD`. Use separate browser profiles to test both roles. Each endpoint returns the authenticated staff record after checking the active account and current role in PostgreSQL.
 
 `env:init` generates secrets once and refuses to overwrite an existing file. Keep that file with the local database volume. The web server and database bind to loopback. Local staff authentication supports replay only. The worker command checks the migrated staff table and exits.
 
