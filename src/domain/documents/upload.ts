@@ -1,10 +1,11 @@
+import { authHash,validToken } from "../borrower/crypto";
 import { randomUUID, createHash } from "node:crypto";
 import { z } from "zod";
 import { database } from "../../server/db";
 import { storePdf } from "../../adapters/private-storage";
 import { WorkflowError } from "../../workflows/transition";
 
-export async function uploadPdf(actorId: string, applicationId: string, file: File, key: string, replacesId?: string) {
+export async function uploadPdf(actorId: string|null, applicationId: string, file: File, key: string, replacesId?: string, borrowerToken?:string) {
   if (!z.uuid().safeParse(applicationId).success) throw new WorkflowError(404, "Case unavailable");
   if (!key || key.length > 200) throw new WorkflowError(400, "Idempotency-Key required");
   if (replacesId && !z.uuid().safeParse(replacesId).success) throw new WorkflowError(400, "Invalid replacement");
@@ -14,13 +15,21 @@ export async function uploadPdf(actorId: string, applicationId: string, file: Fi
   if (bytes.subarray(0,5).toString() !== "%PDF-") throw new WorkflowError(400, "Invalid PDF signature.");
   const sha256 = createHash("sha256").update(bytes).digest("hex");
   return database().$transaction(async tx => {
-    const actor = await tx.user.findFirst({ where: { id: actorId, active: true } });
-    if (!actor) throw new WorkflowError(401, "Sign in required.");
+    const actor = actorId?await tx.user.findFirst({ where: { id: actorId, active: true } }):null;
+    if(!actor&&(!borrowerToken||!validToken(borrowerToken)))throw new WorkflowError(401,"Sign in required.");
     const apps = await tx.$queryRaw<{ id: string; tenant_id: string; analyst_id: string | null; state: string }[]>`
       SELECT * FROM applications WHERE id=${applicationId}::uuid FOR UPDATE`;
     const app = apps[0];
-    if (!app || app.tenant_id !== actor.tenantId || (actor.role !== "ADMIN" && app.analyst_id !== actor.id))
-      throw new WorkflowError(404, "Case unavailable.");
+    if(!app)throw new WorkflowError(404,"Case unavailable.");
+    if(actor) {
+      if(app.tenant_id!==actor.tenantId||(actor.role!=="ADMIN"&&app.analyst_id!==actor.id))throw new WorkflowError(404,"Case unavailable.");
+    }else{
+      const sessions=await tx.$queryRaw<{id:string}[]>`SELECT s.id FROM borrower_sessions s JOIN invitations i ON i.id=s.invitation_id AND i.application_id=s.application_id
+       WHERE s.session_hash=${authHash("session",borrowerToken!)} AND s.application_id=${applicationId}::uuid AND s.revoked_at IS NULL AND s.expires_at>now()
+       AND s.last_seen_at>now()-interval '30 minutes' AND i.revoked_at IS NULL AND i.expires_at>now() FOR UPDATE OF s`;
+      if(!sessions.length)throw new WorkflowError(404,"Case unavailable or session expired.");
+      if(!["ONBOARDING","COLLECTING"].includes(app.state))throw new WorkflowError(422,"This case is with the analyst. Request assistance for changes.");
+    }
     const eventKey = "upload/" + key;
     await tx.$queryRaw`SELECT pg_advisory_xact_lock(hashtextextended(${eventKey},0))::text`;
     const previous = await tx.workflow_events.findUnique({ where: { idempotency_key: eventKey } });

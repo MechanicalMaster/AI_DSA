@@ -29,7 +29,7 @@ try {
     run("db:seed");
     run("db:seed");
     run("worker", "--once");
-    run("exec", "playwright", "test");
+    run("exec", "playwright", "test",...process.argv.slice(2));
   } finally {
     await control.query(`DROP DATABASE "${name}" WITH (FORCE)`);
   }

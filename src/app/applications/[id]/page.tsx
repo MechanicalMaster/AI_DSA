@@ -14,6 +14,8 @@ export default async function CaseDetail({ params, searchParams }: { params: Pro
   if (!app) notFound();
   const documents = await database().documents.findMany({ where: { application_id: app.id }, orderBy: { created_at: "asc" } });
   const facts=await database().facts.findMany({where:{application_id:app.id,origin:"EXTRACTED"},include:{evidence:true,model_runs:true},orderBy:{created_at:"asc"}});
+  const declarations=await database().facts.findMany({where:{application_id:app.id,origin:"DECLARED"},include:{evidence:true},orderBy:{created_at:"asc"}});
+  const help=await database().borrower_help_requests.findMany({where:{application_id:app.id},orderBy:{created_at:"desc"}});
   const selections=await database().fact_selections.findMany({where:{application_id:app.id},include:{facts:true}});
   const analysts=staff.role==="ADMIN" ? await database().user.findMany({where:{tenantId:staff.tenantId,active:true,role:"ANALYST"}}) : [];
   return <main>
@@ -52,6 +54,9 @@ export default async function CaseDetail({ params, searchParams }: { params: Pro
       {document.status === "QUARANTINED" && <p>Scanning pending. If this persists, ask the operator to check the worker and ClamAV.</p>}
       {document.status === "READY" && <a href={"/api/documents/" + document.id + "/view"}>Download scanned PDF</a>}
     </li>)}</ul> : <p>No documents uploaded.</p>}
+    <h2>Borrower declarations</h2><p>Confirmed by the borrower; analyst verification remains required.</p>
+    {declarations.map(f=><p key={f.id}>{f.key} · {(f.value_json as {value:string}).value} {f.unit} · {f.status}</p>)}
+    <h2>Assistance requests</h2>{help.map(h=><p key={h.id}>{h.note} · Manual task {h.task_id}</p>)}
     <h2>Extracted facts</h2>
     <p>Extraction mode {process.env.MODE==="live"?"live model":"recorded replay"}. Select facts after reviewing their source.</p>
     {facts.length ? <ul>{facts.map(fact=>{

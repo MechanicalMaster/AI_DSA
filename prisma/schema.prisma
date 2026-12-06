@@ -33,28 +33,31 @@ model User {
 }
 
 model applications {
-  id                                        String                  @id @db.Uuid
-  tenant_id                                 String                  @db.Uuid
-  borrower_id                               String                  @db.Uuid
-  analyst_id                                String?                 @db.Uuid
-  state                                     ApplicationState        @default(DRAFT)
-  version                                   Int                     @default(1)
-  requested_amount                          Decimal?                @db.Decimal(20, 2)
-  created_at                                DateTime                @default(now()) @db.Timestamptz(6)
-  updated_at                                DateTime                @default(now()) @db.Timestamptz(6)
-  current_analysis_id                       String?                 @db.Uuid
-  material_version                          Int                     @default(1)
-  current_cam_id                            String?                 @db.Uuid
-  analyses                                  analyses[]              @relation("ApplicationAnalyses")
-  users                                     User?                   @relation(fields: [analyst_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
-  borrowers                                 borrowers               @relation(fields: [borrower_id, tenant_id], references: [id, tenant_id], onDelete: NoAction, onUpdate: NoAction)
-  current_analysis                          analyses?               @relation("CurrentAnalysis", fields: [current_analysis_id, id], references: [id, application_id], onDelete: NoAction, onUpdate: NoAction, map: "current_analysis_case_fk")
-  cams_applications_current_cam_id_idTocams cams?                   @relation("applications_current_cam_id_idTocams", fields: [current_cam_id, id], references: [id, application_id], onDelete: NoAction, onUpdate: NoAction, map: "current_cam_case_fk")
+  id                                        String                   @id @db.Uuid
+  tenant_id                                 String                   @db.Uuid
+  borrower_id                               String                   @db.Uuid
+  analyst_id                                String?                  @db.Uuid
+  state                                     ApplicationState         @default(DRAFT)
+  version                                   Int                      @default(1)
+  requested_amount                          Decimal?                 @db.Decimal(20, 2)
+  created_at                                DateTime                 @default(now()) @db.Timestamptz(6)
+  updated_at                                DateTime                 @default(now()) @db.Timestamptz(6)
+  current_analysis_id                       String?                  @db.Uuid
+  material_version                          Int                      @default(1)
+  current_cam_id                            String?                  @db.Uuid
+  analyses                                  analyses[]               @relation("ApplicationAnalyses")
+  users                                     User?                    @relation(fields: [analyst_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  borrowers                                 borrowers                @relation(fields: [borrower_id, tenant_id], references: [id, tenant_id], onDelete: NoAction, onUpdate: NoAction)
+  current_analysis                          analyses?                @relation("CurrentAnalysis", fields: [current_analysis_id, id], references: [id, application_id], onDelete: NoAction, onUpdate: NoAction, map: "current_analysis_case_fk")
+  cams_applications_current_cam_id_idTocams cams?                    @relation("applications_current_cam_id_idTocams", fields: [current_cam_id, id], references: [id, application_id], onDelete: NoAction, onUpdate: NoAction, map: "current_cam_case_fk")
   approvals                                 approvals[]
   auth_mail                                 auth_mail[]
+  borrower_confirmations                    borrower_confirmations[]
   borrower_consents                         borrower_consents[]
+  borrower_help_requests                    borrower_help_requests[]
+  borrower_messages                         borrower_messages[]
   borrower_sessions                         borrower_sessions[]
-  cams_cams_application_idToapplications    cams[]                  @relation("cams_application_idToapplications")
+  cams_cams_application_idToapplications    cams[]                   @relation("cams_application_idToapplications")
   consents                                  consents[]
   credit_findings                           credit_findings[]
   documents                                 documents[]
@@ -120,26 +123,28 @@ model fact_selections {
 
 /// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
 model facts {
-  id                String              @id @db.Uuid
-  application_id    String              @db.Uuid
-  key               String
-  entity_key        String
-  period            String
-  value_json        Json?
-  unit              String
-  origin            String
-  status            String
-  evidence_id       String?             @db.Uuid
-  supersedes_id     String?             @db.Uuid
-  created_at        DateTime            @default(now()) @db.Timestamptz(6)
-  model_run_id      String?             @db.Uuid
-  fact_selections   fact_selections[]
-  applications      applications        @relation(fields: [application_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
-  evidence          evidence?           @relation(fields: [evidence_id, application_id], references: [id, application_id], onDelete: NoAction, onUpdate: NoAction)
-  model_runs        model_runs?         @relation(fields: [model_run_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
-  facts             facts?              @relation("factsTofacts", fields: [supersedes_id, application_id], references: [id, application_id], onDelete: NoAction, onUpdate: NoAction)
-  other_facts       facts[]             @relation("factsTofacts")
-  query_resolutions query_resolutions[]
+  id                                                                                 String                   @id @db.Uuid
+  application_id                                                                     String                   @db.Uuid
+  key                                                                                String
+  entity_key                                                                         String
+  period                                                                             String
+  value_json                                                                         Json?
+  unit                                                                               String
+  origin                                                                             String
+  status                                                                             String
+  evidence_id                                                                        String?                  @db.Uuid
+  supersedes_id                                                                      String?                  @db.Uuid
+  created_at                                                                         DateTime                 @default(now()) @db.Timestamptz(6)
+  model_run_id                                                                       String?                  @db.Uuid
+  borrower_confirmations_borrower_confirmations_fact_id_application_idTofacts        borrower_confirmations[] @relation("borrower_confirmations_fact_id_application_idTofacts")
+  borrower_confirmations_borrower_confirmations_source_fact_id_application_idTofacts borrower_confirmations[] @relation("borrower_confirmations_source_fact_id_application_idTofacts")
+  fact_selections                                                                    fact_selections[]
+  applications                                                                       applications             @relation(fields: [application_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  evidence                                                                           evidence?                @relation(fields: [evidence_id, application_id], references: [id, application_id], onDelete: NoAction, onUpdate: NoAction)
+  model_runs                                                                         model_runs?              @relation(fields: [model_run_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  facts                                                                              facts?                   @relation("factsTofacts", fields: [supersedes_id, application_id], references: [id, application_id], onDelete: NoAction, onUpdate: NoAction)
+  other_facts                                                                        facts[]                  @relation("factsTofacts")
+  query_resolutions                                                                  query_resolutions[]
 
   @@unique([id, application_id])
 }
@@ -351,12 +356,13 @@ model document_reviews {
 }
 
 model manual_tasks {
-  id             String       @id @db.Uuid
-  application_id String       @db.Uuid
-  kind           String
-  status         String       @default("OPEN")
-  created_at     DateTime     @default(now()) @db.Timestamptz(6)
-  applications   applications @relation(fields: [application_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  id                     String                   @id @db.Uuid
+  application_id         String                   @db.Uuid
+  kind                   String
+  status                 String                   @default("OPEN")
+  created_at             DateTime                 @default(now()) @db.Timestamptz(6)
+  borrower_help_requests borrower_help_requests[]
+  applications           applications             @relation(fields: [application_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
 
   @@unique([application_id, kind])
 }
@@ -573,18 +579,22 @@ model borrower_consents {
 }
 
 model borrower_sessions {
-  id             String       @id @db.Uuid
-  invitation_id  String       @db.Uuid
-  application_id String       @db.Uuid
-  verified_email String
-  session_hash   String       @unique
-  expires_at     DateTime     @db.Timestamptz(6)
-  last_seen_at   DateTime     @default(now()) @db.Timestamptz(6)
-  revoked_at     DateTime?    @db.Timestamptz(6)
-  created_at     DateTime     @default(now()) @db.Timestamptz(6)
-  applications   applications @relation(fields: [application_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
-  invitations    invitations  @relation(fields: [invitation_id, application_id], references: [id, application_id], onDelete: NoAction, onUpdate: NoAction)
+  id                     String                   @id @db.Uuid
+  invitation_id          String                   @db.Uuid
+  application_id         String                   @db.Uuid
+  verified_email         String
+  session_hash           String                   @unique
+  expires_at             DateTime                 @db.Timestamptz(6)
+  last_seen_at           DateTime                 @default(now()) @db.Timestamptz(6)
+  revoked_at             DateTime?                @db.Timestamptz(6)
+  created_at             DateTime                 @default(now()) @db.Timestamptz(6)
+  borrower_confirmations borrower_confirmations[]
+  borrower_help_requests borrower_help_requests[]
+  borrower_messages      borrower_messages[]
+  applications           applications             @relation(fields: [application_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  invitations            invitations              @relation(fields: [invitation_id, application_id], references: [id, application_id], onDelete: NoAction, onUpdate: NoAction)
 
+  @@unique([id, application_id], map: "borrower_session_case_unique")
   @@index([session_hash], map: "borrower_sessions_active", where: raw("(revoked_at IS NULL)"))
 }
 
@@ -627,6 +637,61 @@ model otp_challenges {
 
   @@unique([invitation_id, request_key])
   @@unique([id, invitation_id], map: "otp_challenge_invitation_unique")
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+model borrower_confirmations {
+  id                                                                String             @id @db.Uuid
+  application_id                                                    String             @db.Uuid
+  session_id                                                        String             @db.Uuid
+  field                                                             String
+  fact_id                                                           String             @db.Uuid
+  source_fact_id                                                    String?            @db.Uuid
+  message_id                                                        String?            @db.Uuid
+  basis_hash                                                        String
+  revision                                                          Int
+  request_id                                                        String             @db.Uuid
+  created_at                                                        DateTime           @default(now()) @db.Timestamptz(6)
+  applications                                                      applications       @relation(fields: [application_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  facts_borrower_confirmations_fact_id_application_idTofacts        facts              @relation("borrower_confirmations_fact_id_application_idTofacts", fields: [fact_id, application_id], references: [id, application_id], onDelete: NoAction, onUpdate: NoAction)
+  borrower_messages                                                 borrower_messages? @relation(fields: [message_id, application_id], references: [id, application_id], onDelete: NoAction, onUpdate: NoAction)
+  borrower_sessions                                                 borrower_sessions  @relation(fields: [session_id, application_id], references: [id, application_id], onDelete: NoAction, onUpdate: NoAction)
+  facts_borrower_confirmations_source_fact_id_application_idTofacts facts?             @relation("borrower_confirmations_source_fact_id_application_idTofacts", fields: [source_fact_id, application_id], references: [id, application_id], onDelete: NoAction, onUpdate: NoAction)
+
+  @@unique([application_id, field, revision])
+  @@unique([application_id, request_id])
+}
+
+model borrower_help_requests {
+  id                String            @id @db.Uuid
+  application_id    String            @db.Uuid
+  session_id        String            @db.Uuid
+  task_id           String            @db.Uuid
+  note              String
+  request_id        String            @db.Uuid
+  created_at        DateTime          @default(now()) @db.Timestamptz(6)
+  applications      applications      @relation(fields: [application_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  borrower_sessions borrower_sessions @relation(fields: [session_id, application_id], references: [id, application_id], onDelete: NoAction, onUpdate: NoAction)
+  manual_tasks      manual_tasks      @relation(fields: [task_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+
+  @@unique([application_id, request_id])
+}
+
+model borrower_messages {
+  id                     String                   @id @db.Uuid
+  application_id         String                   @db.Uuid
+  session_id             String                   @db.Uuid
+  client_message_id      String                   @db.Uuid
+  field                  String
+  value                  String
+  basis_hash             String
+  created_at             DateTime                 @default(now()) @db.Timestamptz(6)
+  borrower_confirmations borrower_confirmations[]
+  applications           applications             @relation(fields: [application_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  borrower_sessions      borrower_sessions        @relation(fields: [session_id, application_id], references: [id, application_id], onDelete: NoAction, onUpdate: NoAction)
+
+  @@unique([application_id, client_message_id])
+  @@unique([id, application_id])
 }
 
 enum StaffRole {

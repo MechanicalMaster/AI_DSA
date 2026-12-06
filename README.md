@@ -102,3 +102,5 @@ T09 adds current-snapshot credit approval, controlled CAM generation, immutable 
 T10 adds allowlisted test-email submission, duplicate suppression, signed delivery webhooks, uncertain-delivery reconciliation and separate mailbox-receipt verification. Replay sends no email and does not mark a case submitted. See [T10 provider setup, verification and pending live gates](docs/T10.md). Live credentials and a consented mailbox remain required; T11 has not been started.
 
 T11 adds **Borrower invitation** on open admin cases, consented allowlisted invitation mail, email OTP, a separate scoped borrower session, logout and resume at `/borrower`. In replay, the admin invitation page shows accepted synthetic mail; live mode never shows codes or links to staff. See [T11 security decisions, verification and live prerequisites](docs/T11.md). T12 onboarding has not been started.
+
+T12 adds adaptive borrower questions, document-first source confirmation, typed INR/choice controls, immutable borrower declarations, upload progress and a manual assistance request. Declarations remain separate from analyst-reviewed financial facts. See [T12 scope and verification](docs/T12.md).

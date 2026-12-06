@@ -1,3 +1,4 @@
+import { borrowerSession } from "../../../../../domain/borrower/service";
 import { replayConfig } from "../../../../../server/config";
 import { cookies } from "next/headers";
 import { staffFromTicket } from "../../../../../server/staff";
@@ -10,10 +11,12 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
   const requestId = crypto.randomUUID();
   try {
     const staff = await staffFromTicket((await cookies()).get("staff")?.value);
-    if (!staff) throw new WorkflowError(401, "Sign in required.");
+    const borrowerToken=(await cookies()).get("borrower")?.value;
+    const borrower=!staff?await borrowerSession(borrowerToken):null;
+    if(!staff&&!borrower)throw new WorkflowError(401,"Sign in required.");
     if (request.headers.get("origin") !== new URL(replayConfig().APP_BASE_URL).origin) throw new WorkflowError(403, "Same-origin upload required.");
     const { id } = await params;
-    if (!await visibleCase(staff.id,id)) throw new WorkflowError(404, "Case unavailable.");
+    if (staff?!await visibleCase(staff.id,id):borrower?.applicationId!==id) throw new WorkflowError(404, "Case unavailable.");
     const reader = request.body?.getReader();
     if (!reader) throw new WorkflowError(400, "PDF required.");
     const chunks: Uint8Array[] = [];
@@ -32,8 +35,8 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
     const file = form.get("file");
     if (!(file instanceof File)) throw new WorkflowError(400,"PDF required.");
     const replacement = form.get("replaces_id");
-    const data = await uploadPdf(staff.id,id,file,request.headers.get("idempotency-key") ?? "",
-      typeof replacement === "string" && replacement ? replacement : undefined);
+    const data = await uploadPdf(staff?.id??null,id,file,request.headers.get("idempotency-key") ?? "",
+      typeof replacement === "string" && replacement ? replacement : undefined,borrowerToken);
     return Response.json({ data, requestId }, { status: data.duplicate ? 200 : 201 });
   } catch (error) {
     const known = error instanceof WorkflowError;
