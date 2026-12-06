@@ -1,3 +1,4 @@
+import { claimAuthMailJob,processAuthMailJob } from "./domain/borrower/jobs";
 import { claimSubmissionJob,processSubmissionJob } from "./domain/submissions/jobs";
 import { claimCamJob,processCamJob } from "./domain/cam/jobs";
 import "dotenv/config";
@@ -22,7 +23,7 @@ try {
       else {
         const financial = await claimFinancialJob(db);
         if (financial) await processFinancialJob(financial);
-        else {const cam=await claimCamJob(db);if(cam)await processCamJob(cam);else{const send=await claimSubmissionJob(db);if(send)await processSubmissionJob(send);}}
+        else {const cam=await claimCamJob(db);if(cam)await processCamJob(cam);else{const send=await claimSubmissionJob(db);if(send)await processSubmissionJob(send);else{const authMail=await claimAuthMailJob(db);if(authMail)await processAuthMailJob(authMail);}}}
       }
     }
     if (process.argv.includes("--once")) break;

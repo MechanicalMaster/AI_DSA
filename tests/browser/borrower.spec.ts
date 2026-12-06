@@ -1,0 +1,145 @@
+import { test,expect } from "@playwright/test";
+import { randomUUID } from "node:crypto";
+import { database } from "../../src/server/db";
+import { createCase } from "../../src/domain/applications/cases";
+import { jobConnection } from "../../src/workflows/document-jobs";
+import { claimAuthMailJob,processAuthMailJob } from "../../src/domain/borrower/jobs";
+import { issueInvitation,revokeInvitation,requestOtp,verifyOtp,borrowerSession } from "../../src/domain/borrower/service";
+import { openMail,authHash,opaqueToken } from "../../src/domain/borrower/crypto";
+import { authBodySchema } from "../../src/adapters/auth-email";
+
+test.afterAll(async()=>{await database().$disconnect();});
+test("A06/A18 invitation email, OTP, persistent resume, role/case isolation and immediate revocation",async({page,browser})=>{
+ test.setTimeout(60000);
+ const db=database(),queue=await jobConnection();
+ const admin=await db.user.findUniqueOrThrow({where:{authSubject:"demo-admin"}});
+ const id=await createCase(admin.id,{name:"Shree Electricals",requestId:randomUUID()}),other=await createCase(admin.id,{name:"Other private borrower",requestId:randomUUID()});
+ const context=await browser.newContext(),borrower=await context.newPage();
+ try {
+  await page.goto("/");await page.getByLabel("Password").fill(process.env.ADMIN_PASSWORD!);await page.getByRole("button",{name:"Sign in"}).click();await expect(page.getByText("Signed in as Admin.")).toBeVisible();
+  await page.goto("/applications/"+id+"/invitation");
+  await page.getByLabel("Confirmed allowlisted borrower email").fill("borrower@example.test");
+  await page.getByLabel("I confirmed this email",{exact:false}).check();await page.getByLabel("The test participant explicitly permitted",{exact:false}).check();
+  await page.getByLabel("Invitation consent source and scope").fill("Synthetic test participant confirmed this mailbox and expressly permitted a secure invitation for this case.");
+  await page.getByRole("button",{name:"Create and send invitation"}).click();
+  await expect.poll(async()=>Number((await queue.query("SELECT count(*) FROM invitations WHERE application_id=$1",[id])).rows[0].count)).toBe(1);
+  const mailJob=await claimAuthMailJob(queue);await processAuthMailJob(mailJob);await processAuthMailJob(mailJob);
+  expect((await queue.query("SELECT count(*) FROM auth_mail WHERE application_id=$1",[id])).rows[0].count).toBe("1");
+  await page.reload();const href=await page.getByRole("link",{name:"Open replay invitation"}).getAttribute("href");expect(href).toMatch(/^\/invitations\/[A-Za-z0-9_-]{43}$/);
+  const token=href!.split("/").at(-1)!;
+  const stored=(await queue.query("SELECT * FROM invitations WHERE application_id=$1",[id])).rows[0];
+  expect(stored.token_hash).toBe(authHash("invite",token));expect(JSON.stringify(stored)).not.toContain(token);
+  const inviteResponse=await borrower.goto(href!);expect(inviteResponse!.headers()["referrer-policy"]).toBe("no-referrer");expect(inviteResponse!.headers()["cache-control"]).toContain("no-store");
+  await expect(borrower.getByText("Shree Electricals")).toHaveCount(0);
+  await borrower.getByRole("button",{name:"Send verification code"}).click();
+  await expect(borrower.getByRole("status")).toContainText("If this invitation is valid");
+  await processAuthMailJob(await claimAuthMailJob(queue));await page.reload();
+  const code=(await page.locator("output").textContent())!.trim();expect(code).toMatch(/^\d{6}$/);
+  await borrower.getByLabel("Email verification code").fill(code==="000000"?"111111":"000000");
+  await borrower.getByLabel("I consent to online onboarding",{exact:false}).check();await borrower.getByRole("button",{name:"Verify email and continue"}).click();
+  await expect(borrower.getByRole("status")).toContainText("invalid, expired or already used");
+  await borrower.getByLabel("Email verification code").fill(code);await borrower.getByRole("button",{name:"Verify email and continue"}).click();
+  await expect(borrower.getByRole("heading",{name:"Shree Electricals",exact:true})).toBeVisible();
+  expect((await db.applications.findUniqueOrThrow({where:{id}})).state).toBe("ONBOARDING");
+  const cookie=(await context.cookies()).find(c=>c.name==="borrower")!;expect(cookie.httpOnly).toBe(true);expect(cookie.sameSite).toBe("Lax");expect(cookie.expires).toBeGreaterThan(Date.now()/1000+86000);
+  const own=await context.request.get("/api/borrower/applications/"+id);expect(own.status()).toBe(200);expect(await own.text()).not.toContain("credit");
+  const foreign=await context.request.get("/api/borrower/applications/"+other);expect(foreign.status()).toBe(404);expect(await foreign.text()).not.toContain("Other private borrower");
+  expect((await context.request.get("/api/staff/admin")).status()).toBe(401);
+  expect((await context.request.get("/api/documents/"+randomUUID()+"/view")).status()).toBe(401);
+  expect((await context.request.post("/api/applications/"+id+"/credit-approve",{headers:{Origin:"http://127.0.0.1:3319"},data:{}})).status()).toBe(401);
+  const state=await context.storageState();await borrower.close();
+  const resumed=await browser.newContext({storageState:state}),resumedPage=await resumed.newPage();
+  await resumedPage.goto("/borrower");await expect(resumedPage.getByRole("heading",{name:"Shree Electricals",exact:true})).toBeVisible();
+  await resumedPage.screenshot({path:"/tmp/creditos-t11-borrower.png",fullPage:true});
+  const challenge=(await queue.query("SELECT id FROM otp_challenges WHERE invitation_id=$1 ORDER BY created_at DESC LIMIT 1",[stored.id])).rows[0];
+  expect((await resumed.request.post("/api/invitations/"+token+"/verify",{headers:{Origin:"http://127.0.0.1:3319"},data:{challengeId:challenge.id,code,onboardingConsent:true}})).status()).toBe(401);
+  expect((await resumed.request.post("/api/borrower/logout",{headers:{Origin:"https://attacker.example"}})).status()).toBe(403);
+  await resumedPage.getByRole("button",{name:"Sign out of borrower session"}).click();
+  await expect(resumedPage.getByText("Your session is missing or expired.",{exact:false})).toBeVisible();
+  expect((await resumed.request.get("/api/borrower/session")).status()).toBe(401);
+  const newCodeResponse=await resumed.request.post("/api/invitations/"+token+"/otp",{headers:{Origin:"http://127.0.0.1:3319"},data:{requestId:randomUUID()}});
+  const newChallenge=(await newCodeResponse.json()).data.challengeId;
+  await processAuthMailJob(await claimAuthMailJob(queue));
+  await page.reload();const newCode=(await page.locator("output").textContent())!.trim();
+  expect((await resumed.request.post("/api/invitations/"+token+"/verify",{headers:{Origin:"http://127.0.0.1:3319"},data:{challengeId:newChallenge,code:newCode,onboardingConsent:true}})).status()).toBe(200);
+  await resumedPage.reload();await expect(resumedPage.getByRole("heading",{name:"Shree Electricals",exact:true})).toBeVisible();
+  expect((await context.request.get("/api/borrower/session")).status()).toBe(401);
+  await page.reload();await page.getByRole("button",{name:"Revoke invitation and sessions"}).click();await expect(page.getByText("Revoked",{exact:false})).toBeVisible();
+  expect((await resumed.request.get("/api/borrower/session")).status()).toBe(401);
+  await resumedPage.reload();await expect(resumedPage.getByText("Your session is missing or expired.",{exact:false})).toBeVisible();await resumed.close();
+  const audit=JSON.stringify((await queue.query("SELECT payload FROM workflow_events WHERE application_id=$1",[id])).rows);
+  expect(audit).not.toContain(token);expect(audit).not.toContain('"code":');
+ }finally{await context.close();await queue.end();}
+});
+
+test("OTP expiry, five-attempt cap, resend supersession, persistent rate limits and session timeouts",async()=>{
+ const db=database(),queue=await jobConnection(),admin=await db.user.findUniqueOrThrow({where:{authSubject:"demo-admin"}}),analyst=await db.user.findUniqueOrThrow({where:{authSubject:"demo-analyst"}});
+ const id=await createCase(admin.id,{name:"Synthetic authentication case",requestId:randomUUID()});
+ const state=()=>db.applications.findUniqueOrThrow({where:{id}});
+ const input=()=>({email:"borrower@example.test",emailConfirmed:true,inviteConsent:true,consentNote:"Explicit synthetic invitation consent and mailbox confirmation recorded for this case.",expectedVersion:0,requestId:randomUUID()});
+ try {
+  await expect(issueInvitation(analyst.id,id,{...input(),expectedVersion:(await state()).version})).rejects.toMatchObject({status:404});
+  await expect(issueInvitation(admin.id,id,{...input(),email:"unapproved@example.test",expectedVersion:(await state()).version})).rejects.toMatchObject({status:422});
+  await expect(issueInvitation(admin.id,id,{...input(),inviteConsent:false,expectedVersion:(await state()).version})).rejects.toThrow();
+  const command={...input(),expectedVersion:(await state()).version};const issued=await issueInvitation(admin.id,id,command);expect((await issueInvitation(admin.id,id,command)).invitationId).toBe(issued.invitationId);
+  const invitationMail=(await queue.query("SELECT * FROM auth_mail WHERE invitation_id=$1",[issued.invitationId])).rows[0];
+  const body=authBodySchema.parse(openMail(invitationMail.id,invitationMail.encrypted_body));if(body.kind!=="INVITATION")throw new Error("Expected invitation");const token=body.token;
+  const readCode=async(challengeId:string)=>{const row=(await queue.query("SELECT * FROM auth_mail WHERE challenge_id=$1",[challengeId])).rows[0];const b=authBodySchema.parse(openMail(row.id,row.encrypted_body));if(b.kind!=="OTP")throw new Error("Expected code");return b.code;};
+  const first=await requestOtp(token,{requestId:randomUUID()},"first");const firstCode=await readCode(first.challengeId);
+  const secondKey=randomUUID(),second=await requestOtp(token,{requestId:secondKey},"second");expect((await requestOtp(token,{requestId:secondKey},"second")).challengeId).toBe(second.challengeId);
+  await expect(verifyOtp(token,{challengeId:first.challengeId,code:firstCode,onboardingConsent:true},"first")).rejects.toMatchObject({status:401});
+  const secondCode=await readCode(second.challengeId);
+  for(let i=0;i<5;i++)await expect(verifyOtp(token,{challengeId:second.challengeId,code:secondCode==="000000"?"111111":"000000",onboardingConsent:true},"second")).rejects.toMatchObject({status:401});
+  await expect(verifyOtp(token,{challengeId:second.challengeId,code:secondCode,onboardingConsent:true},"second")).rejects.toMatchObject({status:401});
+  expect((await queue.query("SELECT attempts FROM otp_challenges WHERE id=$1",[second.challengeId])).rows[0].attempts).toBe(5);
+  const third=await requestOtp(token,{requestId:randomUUID()},"third"),thirdCode=await readCode(third.challengeId);
+  await queue.query("UPDATE otp_challenges SET expires_at=now()-interval '1 second' WHERE id=$1",[third.challengeId]);
+  await expect(verifyOtp(token,{challengeId:third.challengeId,code:thirdCode,onboardingConsent:true},"third")).rejects.toMatchObject({status:401});
+  const fourth=await requestOtp(token,{requestId:randomUUID()},"fourth"),code=await readCode(fourth.challengeId);
+  const verified=await Promise.allSettled([verifyOtp(token,{challengeId:fourth.challengeId,code,onboardingConsent:true},"fourth"),verifyOtp(token,{challengeId:fourth.challengeId,code,onboardingConsent:true},"fourth")]);
+  expect(verified.filter(v=>v.status==="fulfilled")).toHaveLength(1);const success=verified.find(v=>v.status==="fulfilled")!;if(success.status!=="fulfilled")throw new Error("Expected success");
+  expect((await borrowerSession(success.value.token))?.applicationId).toBe(id);
+  expect(await borrowerSession(success.value.token.slice(0,-1)+"!" )).toBeNull();
+  await queue.query("UPDATE borrower_sessions SET last_seen_at=now()-interval '31 minutes' WHERE application_id=$1",[id]);expect(await borrowerSession(success.value.token)).toBeNull();
+  const fifth=await requestOtp(token,{requestId:randomUUID()},"fifth"),fifthCode=await readCode(fifth.challengeId);
+  const again=await verifyOtp(token,{challengeId:fifth.challengeId,code:fifthCode,onboardingConsent:true},"fifth");expect((await borrowerSession(again.token))?.applicationId).toBe(id);
+  await queue.query("UPDATE borrower_sessions SET expires_at=now()-interval '1 second' WHERE application_id=$1",[id]);expect(await borrowerSession(again.token)).toBeNull();
+  await expect(requestOtp(token,{requestId:randomUUID()},"sixth")).rejects.toMatchObject({status:429});
+  for(let i=0;i<20;i++)await requestOtp(opaqueToken(),{requestId:randomUUID()},"shared-ip");await expect(requestOtp(opaqueToken(),{requestId:randomUUID()},"shared-ip")).rejects.toMatchObject({status:429});
+  const priorCount=(await queue.query("SELECT count(*) FROM auth_mail WHERE application_id=$1",[id])).rows[0].count;
+  await queue.query("UPDATE invitations SET expires_at=now()-interval '1 second' WHERE id=$1",[issued.invitationId]);
+  const missing=await requestOtp(token,{requestId:randomUUID()},"expired");expect(missing.message).toContain("If this invitation is valid");
+  expect((await queue.query("SELECT count(*) FROM auth_mail WHERE application_id=$1",[id])).rows[0].count).toBe(priorCount);
+  await revokeInvitation(admin.id,issued.invitationId,(await state()).version);
+  let calls=0;for(let job=await claimAuthMailJob(queue);job;job=await claimAuthMailJob(queue))await processAuthMailJob(job,async()=>{calls++;return {providerId:randomUUID(),mode:"replay"};});expect(calls).toBe(0);
+ }finally{await queue.end();}
+});
+
+test("invitation reissue revokes old credentials; uncertain/expired dispatch and recipient mismatches never resend",async()=>{
+ const db=database(),queue=await jobConnection(),admin=await db.user.findUniqueOrThrow({where:{authSubject:"demo-admin"}});
+ const id=await createCase(admin.id,{name:"Synthetic mail boundary case",requestId:randomUUID()}),state=()=>db.applications.findUniqueOrThrow({where:{id}});
+ const issue=async()=>issueInvitation(admin.id,id,{email:"borrower@example.test",emailConfirmed:true,inviteConsent:true,consentNote:"Synthetic test participant has explicitly agreed to this invitation and confirmed the test email.",expectedVersion:(await state()).version,requestId:randomUUID()});
+ try {
+  const first=await issue(),firstMail=(await queue.query("SELECT * FROM auth_mail WHERE invitation_id=$1",[first.invitationId])).rows[0];
+  const body=authBodySchema.parse(openMail(firstMail.id,firstMail.encrypted_body));if(body.kind!=="INVITATION")throw new Error("Expected invitation");
+  const job=await claimAuthMailJob(queue);let calls=0;
+  await processAuthMailJob(job,async()=>{calls++;throw new Error("Accepted but response lost");});
+  await processAuthMailJob(job,async()=>{calls++;return {providerId:randomUUID(),mode:"replay"};});expect(calls).toBe(1);
+  expect((await queue.query("SELECT status FROM auth_mail WHERE id=$1",[firstMail.id])).rows[0].status).toBe("UNKNOWN_DELIVERY");
+  expect(await claimAuthMailJob(queue)).toBeUndefined();
+  const second=await issue();expect(second.invitationId).not.toBe(first.invitationId);
+  expect((await queue.query("SELECT revoked_at FROM invitations WHERE id=$1",[first.invitationId])).rows[0].revoked_at).not.toBeNull();
+  const before=(await queue.query("SELECT count(*) FROM otp_challenges WHERE invitation_id=$1",[first.invitationId])).rows[0].count;
+  await requestOtp(body.token,{requestId:randomUUID()},"old-reissued-link");expect((await queue.query("SELECT count(*) FROM otp_challenges WHERE invitation_id=$1",[first.invitationId])).rows[0].count).toBe(before);
+  const abandoned=await claimAuthMailJob(queue);await queue.query("UPDATE jobs SET lease_until=now()-interval '1 second' WHERE id=$1",[abandoned.id]);
+  expect(await claimAuthMailJob(queue)).toBeUndefined();
+  await processAuthMailJob(abandoned,async()=>{calls++;return {providerId:randomUUID(),mode:"replay"};});expect(calls).toBe(1);
+  expect((await queue.query("SELECT status FROM auth_mail WHERE invitation_id=$1",[second.invitationId])).rows[0].status).toBe("UNKNOWN_DELIVERY");
+  const third=await issue();
+  // Isolated corruption fixture: even another allowlisted recipient cannot receive this invitation's credential.
+  await queue.query("UPDATE auth_mail SET recipient='lender@example.test' WHERE invitation_id=$1",[third.invitationId]);
+  await processAuthMailJob(await claimAuthMailJob(queue),async()=>{calls++;return {providerId:randomUUID(),mode:"replay"};});expect(calls).toBe(1);
+  expect((await queue.query("SELECT status FROM auth_mail WHERE invitation_id=$1",[third.invitationId])).rows[0].status).toBe("CANCELLED");
+  const active=(await queue.query("SELECT count(*) FROM invitations WHERE application_id=$1 AND revoked_at IS NULL",[id])).rows[0].count;expect(active).toBe("1");
+ }finally{await queue.end();}
+});

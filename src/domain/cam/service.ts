@@ -14,7 +14,7 @@ export async function transaction<T>(fn:(db:pg.Client)=>Promise<T>) {
   try{await db.query("BEGIN");const result=await fn(db);await db.query("COMMIT");return result;}
   catch(error){await db.query("ROLLBACK");throw error;}finally{await db.end();}
 }
-export async function event(db:pg.Client,appId:string,actorId:string,type:string,key:string,payload:object,jobType?:string) {
+export async function event(db:pg.Client,appId:string,actorId:string|null,type:string,key:string,payload:object,jobType?:string) {
   const id=randomUUID();
   await db.query("INSERT INTO workflow_events(id,application_id,actor_id,type,correlation_id,payload,idempotency_key) VALUES($1,$2,$3,$4,$5,$6,$7)",[id,appId,actorId,type,randomUUID(),payload,key]);
   if(jobType) await db.query("INSERT INTO jobs(id,event_id,type,payload,idempotency_key) VALUES($1,$2,$3,$4,$5)",[randomUUID(),id,jobType,payload,key]);

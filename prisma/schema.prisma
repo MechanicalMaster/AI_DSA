@@ -1,6 +1,7 @@
 generator client {
-  provider = "prisma-client"
-  output   = "../src/generated/prisma"
+  provider        = "prisma-client"
+  output          = "../src/generated/prisma"
+  previewFeatures = ["partialIndexes"]
 }
 
 datasource db {
@@ -22,6 +23,7 @@ model User {
   document_reviews      document_reviews[]
   fact_selections       fact_selections[]
   financial_assumptions financial_assumptions[]
+  invitations           invitations[]
   mailbox_receipts      mailbox_receipts[]
   query_resolutions     query_resolutions[]
   submissions           submissions[]
@@ -49,6 +51,9 @@ model applications {
   current_analysis                          analyses?               @relation("CurrentAnalysis", fields: [current_analysis_id, id], references: [id, application_id], onDelete: NoAction, onUpdate: NoAction, map: "current_analysis_case_fk")
   cams_applications_current_cam_id_idTocams cams?                   @relation("applications_current_cam_id_idTocams", fields: [current_cam_id, id], references: [id, application_id], onDelete: NoAction, onUpdate: NoAction, map: "current_cam_case_fk")
   approvals                                 approvals[]
+  auth_mail                                 auth_mail[]
+  borrower_consents                         borrower_consents[]
+  borrower_sessions                         borrower_sessions[]
   cams_cams_application_idToapplications    cams[]                  @relation("cams_application_idToapplications")
   consents                                  consents[]
   credit_findings                           credit_findings[]
@@ -58,6 +63,7 @@ model applications {
   fact_selections                           fact_selections[]
   facts                                     facts[]
   financial_assumptions                     financial_assumptions[]
+  invitations                               invitations?
   manual_tasks                              manual_tasks[]
   model_runs                                model_runs[]
   query_resolutions                         query_resolutions[]
@@ -161,7 +167,7 @@ model jobs {
 model workflow_events {
   id              String       @id @db.Uuid
   application_id  String       @db.Uuid
-  actor_id        String       @db.Uuid
+  actor_id        String?      @db.Uuid
   type            String
   occurred_at     DateTime     @default(now()) @db.Timestamptz(6)
   correlation_id  String       @db.Uuid
@@ -169,7 +175,7 @@ model workflow_events {
   payload         Json
   idempotency_key String       @unique
   jobs            jobs?
-  users           User         @relation(fields: [actor_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  users           User?        @relation(fields: [actor_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
   applications    applications @relation(fields: [application_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
 }
 
@@ -500,8 +506,8 @@ model mailbox_receipts {
 /// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
 model submissions {
   id                  String            @id @db.Uuid
-  application_id      String            @unique @db.Uuid
-  cam_id              String            @db.Uuid
+  application_id      String            @unique(map: "one_active_submission_per_case", where: raw("(status <> ALL (ARRAY['FAILED'::text, 'CANCELLED'::text]))")) @db.Uuid
+  cam_id              String            @unique(map: "one_submission_per_cam") @db.Uuid
   recipient           String
   consent_id          String            @db.Uuid
   actor_id            String            @db.Uuid
@@ -520,6 +526,107 @@ model submissions {
   applications        applications      @relation(fields: [application_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
   cams                cams              @relation(fields: [cam_id, application_id], references: [id, application_id], onDelete: NoAction, onUpdate: NoAction)
   consents            consents          @relation(fields: [consent_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+model auth_mail {
+  id                                                                  String          @id @db.Uuid
+  application_id                                                      String          @db.Uuid
+  invitation_id                                                       String          @db.Uuid
+  challenge_id                                                        String?         @db.Uuid
+  kind                                                                String
+  recipient                                                           String
+  encrypted_body                                                      String
+  mode                                                                String
+  status                                                              String          @default("PENDING")
+  provider_message_id                                                 String?         @unique
+  sent_at                                                             DateTime?       @db.Timestamptz(6)
+  issue                                                               String?
+  expires_at                                                          DateTime        @db.Timestamptz(6)
+  created_at                                                          DateTime        @default(now()) @db.Timestamptz(6)
+  updated_at                                                          DateTime        @default(now()) @db.Timestamptz(6)
+  applications                                                        applications    @relation(fields: [application_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  otp_challenges                                                      otp_challenges? @relation(fields: [challenge_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  otp_challenges_auth_mail_challenge_id_invitation_idTootp_challenges otp_challenges? @relation("auth_mail_challenge_id_invitation_idTootp_challenges", fields: [challenge_id, invitation_id], references: [id, invitation_id], onDelete: NoAction, onUpdate: NoAction, map: "auth_mail_challenge_invitation_fk")
+  invitations                                                         invitations     @relation(fields: [invitation_id, application_id], references: [id, application_id], onDelete: NoAction, onUpdate: NoAction)
+}
+
+model auth_rate_limits {
+  key_hash     String
+  window_start DateTime @db.Timestamptz(6)
+  attempts     Int
+
+  @@id([key_hash, window_start])
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+model borrower_consents {
+  id             String       @id @db.Uuid
+  application_id String       @db.Uuid
+  invitation_id  String       @unique @db.Uuid
+  purpose        String
+  value          Boolean
+  channel        String       @default("EMAIL_OTP")
+  created_at     DateTime     @default(now()) @db.Timestamptz(6)
+  applications   applications @relation(fields: [application_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  invitations    invitations  @relation(fields: [invitation_id, application_id], references: [id, application_id], onDelete: NoAction, onUpdate: NoAction)
+}
+
+model borrower_sessions {
+  id             String       @id @db.Uuid
+  invitation_id  String       @db.Uuid
+  application_id String       @db.Uuid
+  verified_email String
+  session_hash   String       @unique
+  expires_at     DateTime     @db.Timestamptz(6)
+  last_seen_at   DateTime     @default(now()) @db.Timestamptz(6)
+  revoked_at     DateTime?    @db.Timestamptz(6)
+  created_at     DateTime     @default(now()) @db.Timestamptz(6)
+  applications   applications @relation(fields: [application_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  invitations    invitations  @relation(fields: [invitation_id, application_id], references: [id, application_id], onDelete: NoAction, onUpdate: NoAction)
+
+  @@index([session_hash], map: "borrower_sessions_active", where: raw("(revoked_at IS NULL)"))
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+model invitations {
+  id                String              @id @db.Uuid
+  application_id    String              @unique(map: "one_current_invitation", where: raw("(revoked_at IS NULL)")) @db.Uuid
+  email             String
+  token_hash        String              @unique
+  expires_at        DateTime            @db.Timestamptz(6)
+  revoked_at        DateTime?           @db.Timestamptz(6)
+  consent_note      String
+  created_by        String              @db.Uuid
+  request_key       String              @db.Uuid
+  created_at        DateTime            @default(now()) @db.Timestamptz(6)
+  auth_mail         auth_mail[]
+  borrower_consents borrower_consents[]
+  borrower_sessions borrower_sessions[]
+  applications      applications        @relation(fields: [application_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  users             User                @relation(fields: [created_by], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  otp_challenges    otp_challenges[]
+
+  @@unique([application_id, request_key])
+  @@unique([id, application_id])
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+model otp_challenges {
+  id                                                             String      @id @db.Uuid
+  invitation_id                                                  String      @db.Uuid
+  code_hash                                                      String
+  expires_at                                                     DateTime    @db.Timestamptz(6)
+  attempts                                                       Int         @default(0)
+  consumed_at                                                    DateTime?   @db.Timestamptz(6)
+  request_key                                                    String      @db.Uuid
+  created_at                                                     DateTime    @default(now()) @db.Timestamptz(6)
+  auth_mail                                                      auth_mail[]
+  auth_mail_auth_mail_challenge_id_invitation_idTootp_challenges auth_mail[] @relation("auth_mail_challenge_id_invitation_idTootp_challenges")
+  invitations                                                    invitations @relation(fields: [invitation_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+
+  @@unique([invitation_id, request_key])
+  @@unique([id, invitation_id], map: "otp_challenge_invitation_unique")
 }
 
 enum StaffRole {

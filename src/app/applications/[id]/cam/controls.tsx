@@ -9,7 +9,7 @@ export function Command({path,body,label,fields}:{path:string;body:Record<string
   const response=await fetch(path,{method:label==="Save narrative as new revision"?"PATCH":"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(values)});
   const result=await response.json();if(!response.ok)throw new Error(result.error?.message??"Action failed");window.location.reload();
  }catch(error){setMessage(error instanceof Error?error.message:"Action failed");setBusy(false);}}}>
- {(fields??[]).map(f=><p key={f.key}><label>{f.checkbox?<><input type="checkbox" name={f.key}/>{f.label}</>:<>{f.label}{f.multiline?<textarea name={f.key} defaultValue={f.value} required rows={8} style={{width:"100%"}}/>:<input name={f.key} defaultValue={f.value} required minLength={f.key==="recipient"?3:10}/>}</>}</label></p>)}
+ {(fields??[]).map(f=><p key={f.key}><label>{f.checkbox?<><input type="checkbox" name={f.key}/>{f.label}</>:<>{f.label}{f.multiline?<textarea name={f.key} defaultValue={f.value} required rows={8} style={{width:"100%"}}/>:<input name={f.key} defaultValue={f.value} required minLength={["recipient","email"].includes(f.key)?3:10}/>}</>}</label></p>)}
  <button disabled={busy}>{busy?"Working…":label}</button>{message&&<p role="alert">{message}</p>}
  </form>;
 }
