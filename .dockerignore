@@ -1,0 +1,14 @@
+.git
+.env
+.env.*
+node_modules
+.next
+.private
+tmp
+test-results
+playwright-report
+*.tsbuildinfo
+.DS_Store
+docs
+fixtures/**/expected-results.json
+fixtures/**/generate.py

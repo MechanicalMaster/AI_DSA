@@ -1,3 +1,4 @@
+export class VoiceRejected extends Error {}
 import { createHash } from "node:crypto";
 import { z } from "zod";
 export const voiceMode = () =>
@@ -62,10 +63,13 @@ export const voiceAdapter: VoiceAdapter = async (input) => {
     body: form,
     signal: AbortSignal.timeout(30000),
   });
-  if (!response.ok)
-    throw new Error(
-      "Voice provider session unavailable; verify account/model access.",
-    );
+  if (!response.ok) {
+    if ([400, 401, 403, 404, 422, 429].includes(response.status))
+      throw new VoiceRejected(
+        "Voice provider rejected this session. Verify account, billing and model access.",
+      );
+    throw new Error("Voice provider acceptance uncertain.");
+  }
   const location = new URL(
     response.headers.get("location") ?? "",
     "https://api.openai.com",

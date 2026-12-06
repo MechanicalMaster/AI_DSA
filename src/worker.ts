@@ -47,6 +47,10 @@ process.on("SIGINT", () => {
   stopping = true;
 });
 const db = await jobConnection();
+// IPC is present only under the hosted supervisor; local worker behavior is unchanged.
+const heartbeat = () => process.send?.({ type: "worker-heartbeat" });
+heartbeat();
+const deploymentHeartbeat = setInterval(heartbeat, 5000);
 try {
   do {
     if (process.argv.includes("--once")) await pollVoiceControllers();
@@ -76,6 +80,7 @@ try {
     if (!job) await setTimeout(1000);
   } while (!stopping);
 } finally {
+  clearInterval(deploymentHeartbeat);
   clearInterval(voiceTimer);
   stopVoiceControllers();
   await db.end();

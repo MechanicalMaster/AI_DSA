@@ -1,3 +1,4 @@
+import { VoiceRejected } from "../../adapters/voice";
 import pg from "pg";
 import { randomUUID } from "node:crypto";
 import { z } from "zod";
@@ -200,13 +201,31 @@ export async function connectCall(
     });
     return { sdp: result.sdp };
   } catch (error) {
+    const rejected = error instanceof VoiceRejected;
     await transaction(async (db) => {
-      await db.query(
-        "UPDATE voice_calls SET status='UNKNOWN_DELIVERY',issue='Voice connection uncertain. Close the browser session; no automatic retry.' WHERE id=$1 AND status='CONNECTING'",
-        [id],
+      const changed = await db.query(
+        "UPDATE voice_calls SET status=$2,disposition=$3,ended_at=CASE WHEN $2='ERROR' THEN now() ELSE ended_at END,issue=$4 WHERE id=$1 AND status='CONNECTING' RETURNING lead_id",
+        [
+          id,
+          rejected ? "ERROR" : "UNKNOWN_DELIVERY",
+          rejected ? "ERROR" : null,
+          rejected
+            ? "Provider rejected session; check account/billing/model access. Manual retry only."
+            : "Voice connection uncertain. Close the browser session; no automatic retry.",
+        ],
       );
+      if (rejected && changed.rowCount)
+        await db.query(
+          "UPDATE leads SET status='ERROR',version=version+1 WHERE id=$1 AND status='CALLING'",
+          [changed.rows[0].lead_id],
+        );
     });
-    throw error;
+    throw new WorkflowError(
+      422,
+      rejected
+        ? "Voice provider rejected session. Check account, billing and model access."
+        : "Voice connection uncertain. Close this session; do not retry automatically.",
+    );
   }
 }
 async function inviteIn(db: pg.Client, call: any, lead: any) {
@@ -485,7 +504,10 @@ export async function endCall(actorId: string, id: string) {
       await db.query("SELECT * FROM voice_calls WHERE id=$1 FOR UPDATE", [id])
     ).rows[0];
     if (["COMPLETED", "ERROR", "CANCELLED"].includes(call.status)) return;
-    const disposition = call.stage === "PERMISSION" ? "NO_ANSWER" : "ERROR";
+    const disposition =
+      call.stage === "PERMISSION" && ["PENDING", "ACTIVE"].includes(call.status)
+        ? "NO_ANSWER"
+        : "ERROR";
     await db.query(
       "UPDATE voice_calls SET status='CANCELLED',disposition=$2,ended_at=now(),duration_seconds=greatest(0,extract(epoch FROM now()-created_at)::int),issue='Session ended manually. No invitation was sent.' WHERE id=$1",
       [id, disposition],
@@ -521,6 +543,10 @@ export async function suppressLead(actorId: string, id: string, raw: unknown) {
     );
     await db.query(
       "UPDATE voice_calls SET status='COMPLETED',stage='DONE',disposition='OPTED_OUT',ended_at=now(),issue='Participant opted out; further contact suppressed.' WHERE lead_id=$1 AND status IN ('PENDING','ACTIVE','CONNECTING','UNKNOWN_DELIVERY')",
+      [id],
+    );
+    await db.query(
+      "SELECT id FROM applications WHERE lead_id=$1 ORDER BY id FOR UPDATE",
       [id],
     );
     await db.query(

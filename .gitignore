@@ -1,6 +1,7 @@
 .DS_Store
 .env*
 !.env.example
+!.env.railway.example
 node_modules/
 .next/
 *.tsbuildinfo
@@ -9,3 +10,4 @@ test-results/
 playwright-report/
 .private/
 next-env.d.ts
+/tmp/

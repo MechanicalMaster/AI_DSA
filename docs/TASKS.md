@@ -24,3 +24,10 @@ Milestones: A = T01–03 skeleton; B = T04–05 documents; C = T06–07 credit; 
 
 ## Initial coding-agent prompt
 Read AGENTS.md and docs/VS-01.md, ARCHITECTURE.md, ACCEPTANCE.md, TASKS.md and fixture README. Implement T00 only. Inspect synthetic data and run verifier. Identify missing provider credentials/capabilities without inventing integrations. Produce a concise implementation plan and ADRs for T01; do not scaffold deferred features. Then implement T01 only when directed. Keep master BRD unchanged.
+
+
+## Implementation status after T14/T15
+
+T14 implements the explicitly approved browser-call demo transport; see [T14](T14.md). T15 adds CI, replay release checks, fresh-case evidence and owned demo reset; see [T15](T15.md). Original physical-phone/live model/mailbox acceptance is not claimed from replay, and release remains gated on actual live evidence. Master BRD unchanged.
+
+Deployment preparation: Railway web/worker in one container plus a private volume and dedicated Supabase Postgres. Configuration, verified TLS/migration handling, additive bootstrap, API-role lockdown and container smoke are documented in [RAILWAY.md](RAILWAY.md). Hosted deployment/provider gates remain pending.

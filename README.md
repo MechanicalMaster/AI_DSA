@@ -99,10 +99,42 @@ T08 adds the single fictional lender policy and source-linked matching page on e
 
 T09 adds current-snapshot credit approval, controlled CAM generation, immutable narrative revisions and separate PDF-hash approval. Open **CAM review and submission** from a case. See [T09 verification and limitations](docs/T09.md). Explicit replay recordings use `REPLAY_CAM_DIR`; no runtime fixture narrative is fabricated.
 
-T10 adds allowlisted test-email submission, duplicate suppression, signed delivery webhooks, uncertain-delivery reconciliation and separate mailbox-receipt verification. Replay sends no email and does not mark a case submitted. See [T10 provider setup, verification and pending live gates](docs/T10.md). Live credentials and a consented mailbox remain required; T11 has not been started.
+T10 adds allowlisted test-email submission, duplicate suppression, signed delivery webhooks, uncertain-delivery reconciliation and separate mailbox-receipt verification. Replay sends no email and does not mark a case submitted. See [T10 provider setup, verification and pending live gates](docs/T10.md). Live credentials and a consented mailbox remain required;
 
-T11 adds **Borrower invitation** on open admin cases, consented allowlisted invitation mail, email OTP, a separate scoped borrower session, logout and resume at `/borrower`. In replay, the admin invitation page shows accepted synthetic mail; live mode never shows codes or links to staff. See [T11 security decisions, verification and live prerequisites](docs/T11.md). T12 onboarding has not been started.
+T11 adds **Borrower invitation** on open admin cases, consented allowlisted invitation mail, email OTP, a separate scoped borrower session, logout and resume at `/borrower`. In replay, the admin invitation page shows accepted synthetic mail; live mode never shows codes or links to staff. See [T11 security decisions, verification and live prerequisites](docs/T11.md).
 
 T12 adds adaptive borrower questions, document-first source confirmation, typed INR/choice controls, immutable borrower declarations, upload progress and a manual assistance request. Declarations remain separate from analyst-reviewed financial facts. See [T12 scope and verification](docs/T12.md).
 
-T13 adds **Import and review leads** on the admin home page, with fixed-header XLSX preview, row errors, transactional deduplication, repeat-import counts and private lead detail. Blank fixture contacts stay non-dialable; import sends nothing. See [T13 implementation and verification](docs/T13.md). T14 voice has not been started.
+T13 adds **Import and review leads** on the admin home page, with fixed-header XLSX preview, row errors, transactional deduplication, repeat-import counts and private lead detail. Blank fixture contacts stay non-dialable; import sends nothing. See [T13 implementation and verification](docs/T13.md).
+
+
+## Browser voice demo (T14)
+
+The approved demo uses **OpenAI Realtime + WebRTC**, with no telephone number, telephony account or public WebSocket server. The test participant is present at the admin's browser. Default replay uses labelled typed utterances and makes no voice-provider request.
+
+To enable real microphone audio, put these values in the private `.env` and restart web and worker:
+
+```dotenv
+LLM_API_KEY=<your OpenAI project API key>
+VOICE_REALTIME_MODEL=gpt-realtime-2.1
+VOICE_MODE=live
+```
+
+Open Leads → a lead → Web voice demo. Review the introductory script/FAQ and record prior permission and participant audio-processing consent. Use Chrome on localhost or HTTPS and allow its microphone. Transcript retention is separately requested in the conversation. There is no telephone dialing or guest calling link in this demo. `VOICE_MODE` is independent of global `MODE`; live voice plus replay documents/email is explicitly mixed mode. See [T14 implementation and live limits](docs/T14.md).
+
+## Release checks and isolated demo reset (T15)
+
+```sh
+pnpm release:check
+pnpm live:preflight
+pnpm live:preflight --vs01-live
+pnpm demo:sandbox
+# Stop that sandbox's web/worker before an explicit reset:
+pnpm demo:sandbox --reset <printed-sandbox-name> --confirm
+```
+
+The sandbox command prints its private env-file path and web/worker launch commands, not credentials. It creates/resets only an ownership-verified isolated synthetic database; it refuses the main demo database. Interactive document processing still requires a real scanner and explicit replay recordings. `demo:recordings` prepares only synthetic hash-matched replay inputs, and refuses live mode. The full replay workflow and pending live release evidence are in [T15](docs/T15.md). CI never treats replay as physical voice, real model exactness or actual mailbox receipt.
+
+## Railway + Supabase deployment
+
+The hosted demo runs the web app and durable worker together on Railway, with one private `/data` volume and Supabase Postgres. Deploy in replay mode before API keys are available. Follow [deployment setup, variables and verification](docs/RAILWAY.md) and [.env.railway.example](.env.railway.example). The Docker image excludes local secrets/data; startup applies migrations and can add the two staff accounts without resetting cases. Real audio/email and a separate borrower voice-call link are not implied by deployment.

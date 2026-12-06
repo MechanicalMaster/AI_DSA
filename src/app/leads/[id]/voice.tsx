@@ -27,6 +27,7 @@ export function WebCall({
     [line, setLine] = useState(active?.prompt ?? ""),
     [done, setDone] = useState(active?.status === "COMPLETED");
   const router = useRouter();
+  const liveSeen = useRef(false);
   const pc = useRef<RTCPeerConnection | null>(null),
     stream = useRef<MediaStream | null>(null),
     audio = useRef<HTMLAudioElement | null>(null),
@@ -40,6 +41,14 @@ export function WebCall({
     if (audio.current) audio.current.srcObject = null;
   };
   useEffect(() => () => close(), []);
+  useEffect(() => {
+    if (active?.id === call?.id && active?.mode === "live")
+      liveSeen.current = true;
+    else if (!active && call?.mode === "live" && liveSeen.current) {
+      close();
+      setDone(true);
+    }
+  }, [active?.id, active?.status]);
   useEffect(() => {
     if (!call || done) return;
     const refresh = setInterval(() => router.refresh(), 3000);
@@ -310,13 +319,15 @@ export function WebCall({
           </Button>
         </>
       )}
-      <audio
-        ref={audio}
-        autoPlay
-        controls
-        aria-label="AI voice audio"
-        className="my-4 max-w-full"
-      />
+      {call?.mode === "live" && !done && (
+        <audio
+          ref={audio}
+          autoPlay
+          controls
+          aria-label="AI voice audio"
+          className="my-4 max-w-full"
+        />
+      )}
       {message && <p role="status">{message}</p>}
     </section>
   );

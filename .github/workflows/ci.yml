@@ -1,0 +1,86 @@
+name: VS-01 replay regression
+on:
+  push:
+  pull_request:
+permissions:
+  contents: read
+concurrency:
+  group: vs01-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  deployment-container:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: 24.23.0
+      - name: Build secret-free Railway image
+        run: docker build -t creditos-railway:demo .
+      - name: Test isolated database, volume, web and worker lifecycle
+        run: node scripts/test-railway.mjs
+      - name: Retain redacted container failure log
+        if: failure()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: deployment-failure-log
+          path: .private/deployment-smoke/*.log
+          include-hidden-files: true
+          retention-days: 7
+  regression:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_USER: creditos
+          POSTGRES_PASSWORD: ci-local-only
+          POSTGRES_DB: creditos_test_0000000000000000
+        ports:
+          - 55433:5432
+        options: >-
+          --health-cmd "pg_isready -U creditos -d creditos_test_0000000000000000"
+          --health-interval 5s --health-timeout 5s --health-retries 10
+    env:
+      MODE: replay
+      VOICE_MODE: replay
+      APP_BASE_URL: http://127.0.0.1:3319
+      DATABASE_URL: postgresql://creditos:ci-local-only@127.0.0.1:55433/creditos_test_0000000000000000
+      STORAGE_ROOT: .private/ci
+      PLAYWRIGHT_CHANNEL: chromium
+      PDF_BROWSER_CHANNEL: chromium
+      NEXT_TELEMETRY_DISABLED: "1"
+      TEST_EMAIL_ALLOWLIST: borrower@example.test,lender@example.test
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: pnpm/action-setup@f40ffcd9367d9f12939873eb1018b921a783ffaa # v4
+        with:
+          version: 11.25.0
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: 24.23.0
+          cache: pnpm
+      - name: Generate disposable test credentials
+        run: |
+          node --input-type=module - <<'JS'
+          import {randomBytes} from 'node:crypto';
+          import {appendFileSync} from 'node:fs';
+          for (const key of ['SESSION_SECRET','OTP_SECRET','ADMIN_PASSWORD','ANALYST_PASSWORD']) appendFileSync(process.env.GITHUB_ENV,`${key}=${randomBytes(32).toString('hex')}\n`);
+          JS
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm db:generate
+      - run: pnpm exec playwright install --with-deps chromium
+      - name: Verify fixture, types, production bundle and isolated regressions
+        run: pnpm release:check
+      - name: Retain test and release evidence
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: vs01-replay-evidence
+          path: |
+            .private/release/**/report.json
+            .private/release/**/*.log
+          include-hidden-files: true
+          retention-days: 7

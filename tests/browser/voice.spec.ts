@@ -1,3 +1,5 @@
+import { VoiceRejected } from "../../src/adapters/voice";
+import { issueInvitation } from "../../src/domain/borrower/service";
 import { test, expect } from "@playwright/test";
 import { randomUUID } from "node:crypto";
 import { readFile } from "node:fs/promises";
@@ -273,6 +275,17 @@ test("web voice UI replay has real consent actions and opt-out cancels a queued 
       })
     ).status,
   ).toBe("CANCELLED");
+  await expect(
+    issueInvitation(admin.id, app.id, {
+      email: "borrower@example.test",
+      emailConfirmed: true,
+      inviteConsent: true,
+      consentNote:
+        "Synthetic request after explicit contact suppression must be blocked.",
+      expectedVersion: app.version,
+      requestId: randomUUID(),
+    }),
+  ).rejects.toMatchObject({ status: 422 });
   expect(
     (
       await database().invitations.findFirstOrThrow({
@@ -280,4 +293,73 @@ test("web voice UI replay has real consent actions and opt-out cancels a queued 
       })
     ).revoked_at,
   ).not.toBeNull();
+});
+
+test("provider rejection and uncertain connection are visible and never automatically retried", async () => {
+  const { admin, rows } = await leads(),
+    lead = rows.find((l) => l.status === "NO_ANSWER")!;
+  expect(lead).toBeTruthy();
+  const old = {
+    VOICE_MODE: process.env.VOICE_MODE,
+    VOICE_REALTIME_MODEL: process.env.VOICE_REALTIME_MODEL,
+    LLM_API_KEY: process.env.LLM_API_KEY,
+  };
+  try {
+    Object.assign(process.env, {
+      VOICE_MODE: "live",
+      VOICE_REALTIME_MODEL: "isolated-model",
+      LLM_API_KEY: "isolated-key",
+    });
+    let attempts = 0;
+    const first = await startCall(admin.id, lead.id, input(lead.version));
+    await expect(
+      connectCall(admin.id, first.callId, "v=0\r\n", async () => {
+        attempts++;
+        throw new VoiceRejected("Rejected");
+      }),
+    ).rejects.toMatchObject({ status: 422 });
+    expect(
+      (
+        await database().voice_calls.findUniqueOrThrow({
+          where: { id: first.callId },
+        })
+      ).status,
+    ).toBe("ERROR");
+    const current = await database().leads.findUniqueOrThrow({
+        where: { id: lead.id },
+      }),
+      second = await startCall(admin.id, lead.id, input(current.version));
+    await expect(
+      connectCall(admin.id, second.callId, "v=0\r\n", async () => {
+        attempts++;
+        throw new Error("Acknowledgement lost");
+      }),
+    ).rejects.toMatchObject({ status: 422 });
+    expect(
+      (
+        await database().voice_calls.findUniqueOrThrow({
+          where: { id: second.callId },
+        })
+      ).status,
+    ).toBe("UNKNOWN_DELIVERY");
+    await expect(
+      startCall(
+        admin.id,
+        lead.id,
+        input(
+          (await database().leads.findUniqueOrThrow({ where: { id: lead.id } }))
+            .version,
+        ),
+      ),
+    ).rejects.toMatchObject({ status: 409 });
+    expect(attempts).toBe(2);
+    expect(
+      await database().applications.count({ where: { lead_id: lead.id } }),
+    ).toBe(0);
+    await endCall(admin.id, second.callId);
+  } finally {
+    for (const [key, value] of Object.entries(old))
+      if (value === undefined) delete process.env[key];
+      else process.env[key] = value;
+  }
 });
