@@ -1,3 +1,4 @@
+import { CaseContext, StatusBadge } from "../../../../components/case-workspace";
 import { cookies } from "next/headers";
 import { notFound,redirect } from "next/navigation";
 import { Prisma } from "../../../../generated/prisma/client";
@@ -26,14 +27,14 @@ export default async function Credit({params,searchParams}:{params:Promise<{id:s
       AND NOT EXISTS(SELECT 1 FROM documents newer WHERE newer.replaces_id=d.id)`,[app.id])).rows;
     const resolutions=(await db.query("SELECT * FROM query_resolutions WHERE application_id=$1 ORDER BY created_at",[app.id])).rows;
     const approvals=(await db.query("SELECT kind,status,invalidated_at FROM approvals WHERE application_id=$1 ORDER BY created_at",[app.id])).rows;
-    return <main style={{maxWidth:1000,margin:"32px auto",padding:20,fontFamily:"system-ui",lineHeight:1.6}}>
+    return <main className="credit-workspace"><CaseContext id={app.id} name={app.borrowers.display_name} state={app.state}/>
       <a href={"/applications/"+app.id}>Application detail</a>
       <h1>Credit review</h1><p>{app.borrowers.display_name} · {app.state}</p>
       <p><a href="/credit">Analyst query queue</a> · <a href={"/applications/"+app.id+"/financials"}>Financial workbench</a></p>
       {!app.current_analysis_id && <p>Current comparison is pending. Refresh after analysis finishes.</p>}
       {(await searchParams).status==="failed" && <p role="alert">Resolution or review failed. Check reason, current evidence and case version.</p>}
       {(await searchParams).status==="resolved" && <p role="status">Resolution recorded. Recalculation is queued.</p>}
-      <h2>GST and audited revenue</h2>
+      <section className="workspace-panel"><h2>GST and audited revenue</h2>
       {assessment ? <dl>
         <dt>Period</dt><dd>{assessment.period??"Unknown"}</dd>
         <dt>Raw variance (INR)</dt><dd>{assessment.amount??"Unknown"}</dd>
@@ -41,9 +42,9 @@ export default async function Credit({params,searchParams}:{params:Promise<{id:s
         <dt>Threshold</dt><dd>Absolute variance strictly greater than 5%</dd>
       </dl> : <p>Awaiting aligned source documents.</p>}
       {assessment?.sources.map(source=><p key={source.id}>{source.key} {source.period} · <a href={"/documents/"+source.documentId+"/pages/"+source.page}>Source page {source.page}</a> · <a href={"/api/documents/"+source.documentId+"/view"}>Download source PDF</a></p>)}
-      <h2>Internal queries</h2>
+      </section><section className="workspace-panel"><h2>Internal queries</h2>
       {findings.map(finding=><section key={finding.id}>
-        <h3>{finding.severity} · {finding.status}</h3><p>{finding.question}</p>
+        <h3>{finding.severity} · <StatusBadge value={finding.status}/></h3><p>{finding.question}</p>
         {staff.role==="ANALYST"&&app.analyst_id===staff.id&&finding.status!=="RESOLVED"&&<form action={resolve}>
           <input type="hidden" name="applicationId" value={app.id}/><input type="hidden" name="queryId" value={finding.query_id}/>
           <input type="hidden" name="expectedVersion" value={app.version}/>
@@ -55,20 +56,21 @@ export default async function Credit({params,searchParams}:{params:Promise<{id:s
         </form>}
       </section>)}
       {!findings.length&&<p>No material finding recorded yet.</p>}
-      <h2>Clarification PDF</h2><Upload applicationId={app.id}/>
+      </section><section className="workspace-panel"><h2>Clarification PDF</h2><Upload applicationId={app.id}/>
       <p><a href={"/applications/"+app.id+"/credit"}>Refresh credit review</a></p>
-      <h2>Document review</h2>
-      {documents.map(d=><section key={d.id}><p>{d.type} · {d.id} · {d.reviewed?"Reviewed":"Review pending"}</p>
+      </section><section className="workspace-panel"><h2>Document review</h2>
+      {documents.map(d=><section className="document-review-row" key={d.id}><p>{d.type} · {d.id} · {d.reviewed?"Reviewed":"Review pending"}</p>
         <a href={"/api/documents/"+d.id+"/view"}>Download document</a>
         {!d.reviewed&&staff.role==="ANALYST"&&<form action={markReviewed}>
           <input type="hidden" name="applicationId" value={app.id}/><input type="hidden" name="documentId" value={d.id}/>
           <input type="hidden" name="expectedVersion" value={app.version}/><button>Mark document reviewed</button>
         </form>}
       </section>)}
-      <h2>Resolution history</h2>
+      </section><section className="workspace-panel"><h2>Resolution history</h2>
       {resolutions.map(r=><p key={r.id}>{r.reason} · accepted adjustment INR {String(r.adjustment_inr)} · residual INR {String(r.residual_inr)}</p>)}
-      <h2>Approval history</h2>
+      </section><section className="workspace-panel"><h2>Approval history</h2>
       {approvals.map((a,i)=><p key={i}>{a.kind} · {a.status}{a.invalidated_at ? " · invalidated "+a.invalidated_at.toISOString():""}</p>)}
+      </section>
     </main>;
   } finally {await db.end();}
 }
