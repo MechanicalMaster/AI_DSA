@@ -16,6 +16,6 @@ export default async function Source({params}:{params:Promise<{id:string;page:st
   if(!source || source.source_hash!==doc.sha256) notFound();
   return <main><a href={"/applications/"+doc.application_id}>Application</a>
     <p><a href={"/api/documents/"+id+"/view"}>Download source PDF</a></p>
-    <h1>Source page {page}</h1><p>Document {id}</p>
-    <pre style={{whiteSpace:"pre-wrap"}}>{source.text}</pre></main>;
+    <p className="eyebrow">Source evidence / Read only</p><h1>Source page {page}</h1><p>Document {id}</p>
+    <pre className="source-text">{source.text}</pre></main>;
 }
