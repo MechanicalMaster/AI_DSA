@@ -108,6 +108,7 @@ export async function verifyOtp(token:string,raw:unknown,clientKey:string) {
   await db.query("INSERT INTO borrower_sessions(id,invitation_id,application_id,verified_email,session_hash,expires_at) VALUES($1,$2,$3,$4,$5,now()+interval '24 hours')",[sessionId,invite.id,invite.application_id,invite.email,authHash("session",sessionToken)]);
   await db.query("INSERT INTO borrower_consents(id,application_id,invitation_id,purpose,value) VALUES($1,$2,$3,'ONBOARD',true) ON CONFLICT(invitation_id) DO NOTHING",[randomUUID(),invite.application_id,invite.id]);
   await db.query("UPDATE applications SET state='ONBOARDING',version=version+1,updated_at=now() WHERE id=$1 AND state='DRAFT'",[invite.application_id]);
+  await db.query("UPDATE leads SET status='CONVERTED',version=version+1,updated_at=now() WHERE id=(SELECT lead_id FROM applications WHERE id=$1) AND suppressed_at IS NULL",[invite.application_id]);
   await event(db,invite.application_id,null,"borrower.verified","borrower-verified/"+challenge.id,{schemaVersion:1,actorType:"BORROWER",invitationId:invite.id,sessionId});
   return {token:sessionToken,applicationId:invite.application_id as string};
  });

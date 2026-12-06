@@ -13,7 +13,7 @@ const name = "creditos_test_" + randomBytes(8).toString("hex");
 const testUrl = new URL(config.DATABASE_URL);
 testUrl.pathname = "/" + name;
 const storage = await mkdtemp(join(tmpdir(), "creditos-test-"));
-const env = { ...process.env, DATABASE_URL: testUrl.href, STORAGE_ROOT: storage, REPLAY_EXTRACTION_DIR: join(storage,"replay"), MODE: "replay", APP_BASE_URL: "http://127.0.0.1:3319",
+const env = { ...process.env, DATABASE_URL: testUrl.href, STORAGE_ROOT: storage, REPLAY_EXTRACTION_DIR: join(storage,"replay"), MODE: "replay", VOICE_MODE: "replay", APP_BASE_URL: "http://127.0.0.1:3319",
   TEST_EMAIL_ALLOWLIST: "lender@example.test,borrower@example.test",
   ADMIN_PASSWORD: randomBytes(32).toString("hex"), ANALYST_PASSWORD: randomBytes(32).toString("hex") };
 const control = new pg.Client({ connectionString: config.DATABASE_URL });

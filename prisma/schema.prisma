@@ -30,6 +30,7 @@ model User {
   mailbox_receipts      mailbox_receipts[]
   query_resolutions     query_resolutions[]
   submissions           submissions[]
+  voice_calls           voice_calls[]
   workflow_events       workflow_events[]
 
   @@map("users")
@@ -48,6 +49,9 @@ model applications {
   current_analysis_id                       String?                  @db.Uuid
   material_version                          Int                      @default(1)
   current_cam_id                            String?                  @db.Uuid
+  lead_id String? @unique @db.Uuid
+  leads leads? @relation(fields:[lead_id],references:[id],onDelete:NoAction,onUpdate:NoAction)
+  voice_calls voice_calls[]
   analyses                                  analyses[]               @relation("ApplicationAnalyses")
   users                                     User?                    @relation(fields: [analyst_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
   borrowers                                 borrowers                @relation(fields: [borrower_id, tenant_id], references: [id, tenant_id], onDelete: NoAction, onUpdate: NoAction)
@@ -735,6 +739,9 @@ model lead_import_runs {
 
 /// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
 model leads {
+  suppressed_at DateTime? @db.Timestamptz(6)
+  applications applications?
+  voice_calls voice_calls[]
   id                   String               @id @db.Uuid
   tenant_id            String               @db.Uuid
   lead_ref             String
@@ -757,6 +764,59 @@ model leads {
   @@unique([id, tenant_id])
   @@unique([tenant_id, lead_ref])
   @@unique([tenant_id, business_normalized, phone], map: "unique_lead_business_phone", where: raw("(phone IS NOT NULL)"))
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+model voice_calls {
+  id                 String         @id @db.Uuid
+  lead_id            String         @unique(map: "one_active_voice_call", where: raw("(status = ANY (ARRAY['PENDING'::text, 'CONNECTING'::text, 'ACTIVE'::text, 'UNKNOWN_DELIVERY'::text]))")) @db.Uuid
+  actor_id           String         @db.Uuid
+  request_key        String         @db.Uuid
+  mode               String
+  transport          String         @default("WEBRTC")
+  status             String         @default("PENDING")
+  language           String
+  stage              String         @default("PERMISSION")
+  version            Int            @default(1)
+  contact_note       String
+  processing_consent Boolean
+  record_consent     Boolean        @default(false)
+  provider_id        String?        @unique
+  provider_model     String?
+  controller_token   String?        @db.Uuid
+  lease_until        DateTime?      @db.Timestamptz(6)
+  expires_at         DateTime       @default(dbgenerated("(now() + '00:05:00'::interval)")) @db.Timestamptz(6)
+  candidate_email    String?
+  confirmed_email    String?
+  invite_consent     Boolean        @default(false)
+  callback_at        DateTime?      @db.Timestamptz(6)
+  disposition        String?
+  intent             String         @default("UNKNOWN")
+  summary            String?
+  duration_seconds   Int?
+  issue              String?
+  application_id     String?        @db.Uuid
+  created_at         DateTime       @default(now()) @db.Timestamptz(6)
+  ended_at           DateTime?      @db.Timestamptz(6)
+  users              User           @relation(fields: [actor_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  applications       applications?  @relation(fields: [application_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  leads              leads          @relation(fields: [lead_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  voice_events       voice_events[]
+
+  @@unique([lead_id, request_key])
+}
+
+model voice_events {
+  id                String      @id @db.Uuid
+  call_id           String      @db.Uuid
+  provider_event_id String
+  kind              String
+  transcript        String?
+  payload           Json        @default("{}")
+  created_at        DateTime    @default(now()) @db.Timestamptz(6)
+  voice_calls       voice_calls @relation(fields: [call_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+
+  @@unique([call_id, provider_event_id])
 }
 
 enum StaffRole {

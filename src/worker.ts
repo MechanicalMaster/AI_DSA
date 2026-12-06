@@ -1,20 +1,55 @@
-import { claimAuthMailJob,processAuthMailJob } from "./domain/borrower/jobs";
-import { claimSubmissionJob,processSubmissionJob } from "./domain/submissions/jobs";
-import { claimCamJob,processCamJob } from "./domain/cam/jobs";
+import {
+  pollVoiceControllers,
+  stopVoiceControllers,
+} from "./domain/voice/controller";
+import { claimAuthMailJob, processAuthMailJob } from "./domain/borrower/jobs";
+import {
+  claimSubmissionJob,
+  processSubmissionJob,
+} from "./domain/submissions/jobs";
+import { claimCamJob, processCamJob } from "./domain/cam/jobs";
 import "dotenv/config";
 import { setTimeout } from "node:timers/promises";
-import { jobConnection, claimDocumentJob, processDocumentJob } from "./workflows/document-jobs";
+import {
+  jobConnection,
+  claimDocumentJob,
+  processDocumentJob,
+} from "./workflows/document-jobs";
 
-import { claimExtractionJob, processExtractionJob } from "./workflows/extraction-jobs";
+import {
+  claimExtractionJob,
+  processExtractionJob,
+} from "./workflows/extraction-jobs";
 
-import { claimFinancialJob, processFinancialJob } from "./domain/financials/snapshots";
+import {
+  claimFinancialJob,
+  processFinancialJob,
+} from "./domain/financials/snapshots";
 
+let voicePolling = false;
+const voiceTick = () => {
+  if (voicePolling) return;
+  voicePolling = true;
+  void pollVoiceControllers()
+    .catch(() =>
+      console.error("Voice controller unavailable; inspect session state."),
+    )
+    .finally(() => {
+      voicePolling = false;
+    });
+};
+const voiceTimer = setInterval(voiceTick, 500);
 let stopping = false;
-process.on("SIGTERM", () => { stopping = true; });
-process.on("SIGINT", () => { stopping = true; });
+process.on("SIGTERM", () => {
+  stopping = true;
+});
+process.on("SIGINT", () => {
+  stopping = true;
+});
 const db = await jobConnection();
 try {
   do {
+    if (process.argv.includes("--once")) await pollVoiceControllers();
     const job = await claimDocumentJob(db);
     if (job) await processDocumentJob(job);
     if (!job) {
@@ -23,10 +58,25 @@ try {
       else {
         const financial = await claimFinancialJob(db);
         if (financial) await processFinancialJob(financial);
-        else {const cam=await claimCamJob(db);if(cam)await processCamJob(cam);else{const send=await claimSubmissionJob(db);if(send)await processSubmissionJob(send);else{const authMail=await claimAuthMailJob(db);if(authMail)await processAuthMailJob(authMail);}}}
+        else {
+          const cam = await claimCamJob(db);
+          if (cam) await processCamJob(cam);
+          else {
+            const send = await claimSubmissionJob(db);
+            if (send) await processSubmissionJob(send);
+            else {
+              const authMail = await claimAuthMailJob(db);
+              if (authMail) await processAuthMailJob(authMail);
+            }
+          }
+        }
       }
     }
     if (process.argv.includes("--once")) break;
     if (!job) await setTimeout(1000);
   } while (!stopping);
-} finally { await db.end(); }
+} finally {
+  clearInterval(voiceTimer);
+  stopVoiceControllers();
+  await db.end();
+}
