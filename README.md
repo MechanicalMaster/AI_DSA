@@ -135,6 +135,10 @@ pnpm demo:sandbox --reset <printed-sandbox-name> --confirm
 
 The sandbox command prints its private env-file path and web/worker launch commands, not credentials. It creates/resets only an ownership-verified isolated synthetic database; it refuses the main demo database. Interactive document processing still requires a real scanner and explicit replay recordings. `demo:recordings` prepares only synthetic hash-matched replay inputs, and refuses live mode. The full replay workflow and pending live release evidence are in [T15](docs/T15.md). CI never treats replay as physical voice, real model exactness or actual mailbox receipt.
 
-## Railway + Supabase deployment
+## Share the local demo with Cloudflare Tunnel
+
+The current demo uses a Cloudflare Quick Tunnel to expose this Mac's app through HTTPS, with the existing local worker/database and replay providers. See [start, stop, URL configuration and verification](docs/CLOUDFLARE.md). Keep the Mac awake and connected; a new quick tunnel gets a new address.
+
+## Optional Railway + Supabase deployment
 
 The hosted demo runs the web app and durable worker together on Railway, with one private `/data` volume and Supabase Postgres. Deploy in replay mode before API keys are available. Follow [deployment setup, variables and verification](docs/RAILWAY.md) and [.env.railway.example](.env.railway.example). The Docker image excludes local secrets/data; startup applies migrations and can add the two staff accounts without resetting cases. Real audio/email and a separate borrower voice-call link are not implied by deployment.
