@@ -1,4 +1,5 @@
 "use client";
+import { Button } from "../../../../components/ui/button";
 import { useState } from "react";
 export function Command({path,body,label,fields}:{path:string;body:Record<string,unknown>;label:string;fields?:{key:string;label:string;value?:string;checkbox?:boolean;multiline?:boolean}[]}) {
  const [message,setMessage]=useState(""),[busy,setBusy]=useState(false);
@@ -10,7 +11,7 @@ export function Command({path,body,label,fields}:{path:string;body:Record<string
   const result=await response.json();if(!response.ok)throw new Error(result.error?.message??"Action failed");window.location.reload();
  }catch(error){setMessage(error instanceof Error?error.message:"Action failed");setBusy(false);}}}>
  {(fields??[]).map(f=><p key={f.key}><label>{f.checkbox?<><input type="checkbox" name={f.key}/>{f.label}</>:<>{f.label}{f.multiline?<textarea name={f.key} defaultValue={f.value} required rows={8} style={{width:"100%"}}/>:<input name={f.key} defaultValue={f.value} required minLength={["recipient","email"].includes(f.key)?3:10}/>}</>}</label></p>)}
- <button disabled={busy}>{busy?"Working…":label}</button>{message&&<p role="alert">{message}</p>}
+ <Button disabled={busy}>{busy?"Working…":label}</Button>{message&&<p role="alert">{message}</p>}
  </form>;
 }
 
@@ -33,6 +34,6 @@ export function NarrativeEditor({path,body,initial,evidence}:{path:string;body:R
    </select></label></p>
   </div>)}
  </fieldset>)}
- <button disabled={busy}>{busy?"Saving…":"Save narrative as new revision"}</button>{message&&<p role="alert">{message}</p>}
+ <Button disabled={busy}>{busy?"Saving…":"Save narrative as new revision"}</Button>{message&&<p role="alert">{message}</p>}
  </form>;
 }

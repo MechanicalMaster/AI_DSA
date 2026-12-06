@@ -2,9 +2,9 @@ import { FileText, ArrowRight, AlertTriangle } from "lucide-react";
 import { CaseNavigation } from "./shell-navigation";
 import { Card, CardContent, CardHeader, CardTitle } from "./ui/card";
 import type { ReactNode } from "react";
-export function StatusBadge({value}:{value:string}) {
+export function StatusBadge({value,label}:{value:string;label?:string}) {
  const tone=["REJECTED","FAIL","FAILED"].includes(value)?"danger":["HOLD","MANUAL_REVIEW","UNKNOWN_DELIVERY","UNKNOWN"].includes(value)?"warning":["CREDIT_APPROVED","CAM_APPROVED","PARSED","RESOLVED"].includes(value)?"success":["ASSESSING","COLLECTING","ONBOARDING","PENDING","QUARANTINED"].includes(value)?"info":"neutral";
- return <span className={"status-badge badge-"+tone}><span aria-hidden="true" className="badge-dot"/>{value.replaceAll("_"," ")}</span>;
+ return <span className={"status-badge badge-"+tone}><span aria-hidden="true" className="badge-dot"/>{label??value.replaceAll("_"," ")}</span>;
 }
 export function CaseHeader({id,name,state,analyst,version,admin=false}:{id:string;name:string;state:string;analyst?:string|null;version:number;admin?:boolean}){return <><div className="case-heading"><div><p className="eyebrow">Borrower 360 / Application workspace</p><h1>{name}</h1><div className="case-meta"><StatusBadge value={state}/><span>{analyst??"Unassigned analyst"}</span><span>Version {version}</span></div></div>{admin&&<a className="secondary-action" href={"/applications/"+id+"/invitation"}>Borrower invitation <ArrowRight size={15} aria-hidden="true"/></a>}</div><CaseNavigation id={id}/></>;}
 const stages=[{label:"Intake",states:["DRAFT","ONBOARDING","COLLECTING"]},{label:"Assessment",states:["ASSESSING"]},{label:"Credit review",states:["CREDIT_REVIEW","CREDIT_APPROVED"]},{label:"CAM",states:["CAM_DRAFT","CAM_APPROVED"]},{label:"Submission",states:["SUBMITTED"]}];
