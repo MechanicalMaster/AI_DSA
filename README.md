@@ -137,7 +137,7 @@ The sandbox command prints its private env-file path and web/worker launch comma
 
 ## Share the local demo with Cloudflare Tunnel
 
-The current demo uses a Cloudflare Quick Tunnel to expose this Mac's app through HTTPS, with the existing local worker/database and replay providers. See [start, stop, URL configuration and verification](docs/CLOUDFLARE.md). Keep the Mac awake and connected; a new quick tunnel gets a new address.
+The current named Cloudflare Tunnel exposes this Mac's app at `https://predixiondemo.ronaksethiya.com`, with the existing local worker/database. See [start, stop, URL configuration and verification](docs/CLOUDFLARE.md). Keep the Mac awake and connected; provider modes and credentials remain controlled by the private `.env`. A Quick Tunnel is also documented as an optional temporary fallback.
 
 ## Optional Railway + Supabase deployment
 

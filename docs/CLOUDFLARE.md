@@ -1,6 +1,27 @@
 # Cloudflare Tunnel demo
 
-Current demo topology: browser → Cloudflare Quick Tunnel → this Mac's production Next server on port 3000, with the existing local worker, Postgres and private files. Railway is optional and is not needed for this setup. Supabase MCP authentication does not move the local database or change this topology.
+## Named tunnel (current configuration)
+
+Public origin: **https://predixiondemo.ronaksethiya.com**. Named tunnel `predixion.ai`, ID `4ce60962-3e0c-48ba-9956-bde2698308d9`, routes that hostname to `http://127.0.0.1:3000`; unmatched hosts return 404. The proxied CNAME belongs to the authorized `ronaksethiya.com` DNS zone. The tunnel's display name is independent of the public domain.
+
+The connector runs as the user login service `local.creditos.named-tunnel`, configured in `~/Library/LaunchAgents/local.creditos.named-tunnel.plist`, with automatic restart. Its token is stored privately outside the repository in `~/.cloudflared/predixion-token`; never commit or paste it. Logs are `/tmp/creditos-named-tunnel.log` and `/tmp/creditos-named-tunnel.err`. This starts the connector at login; the app, worker, Docker/Postgres and internet must also be available. A stable hostname does not provide independent hosting or availability while the Mac sleeps.
+
+The private `.env` now uses `APP_BASE_URL=https://predixiondemo.ronaksethiya.com`. After editing credentials or provider settings, restart both app and worker. Staff passwords must each be at least 32 characters and must differ. Invalid settings block startup; complete a public health/sign-in/upload smoke after correcting them rather than assuming DNS connectivity means the application is healthy.
+
+```sh
+launchctl print "gui/$(id -u)/local.creditos.named-tunnel"
+launchctl kickstart -k "gui/$(id -u)/local.creditos.named-tunnel"
+# Stop the named connector until explicitly bootstrapped again:
+launchctl bootout "gui/$(id -u)" ~/Library/LaunchAgents/local.creditos.named-tunnel.plist
+# Start it again:
+launchctl bootstrap "gui/$(id -u)" ~/Library/LaunchAgents/local.creditos.named-tunnel.plist
+```
+
+The stable Resend webhook address is `https://predixiondemo.ronaksethiya.com/api/webhooks/email`. Real email still requires its existing provider/mode/consent configuration. Create fresh invitations using the stable origin; a retired quick-tunnel URL does not redirect automatically.
+
+## Earlier Quick Tunnel setup (optional fallback)
+
+Earlier demo topology: browser → Cloudflare Quick Tunnel → this Mac's production Next server on port 3000, with the existing local worker, Postgres and private files. Railway is optional and is not needed for this setup. Supabase MCP authentication does not move the local database or change this topology.
 
 The tunnel was installed using Homebrew (`cloudflared` 2026.3.0). It is running under the current macOS login session as `local.creditos.tunnel`, using HTTP/2 to reach Cloudflare. The app's private `.env` `APP_BASE_URL` was changed to the exact public HTTPS origin and the web/worker restarted. No API keys were added, no database reset occurred and provider mode remains replay.
 
