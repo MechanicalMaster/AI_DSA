@@ -24,6 +24,9 @@ model User {
   fact_selections       fact_selections[]
   financial_assumptions financial_assumptions[]
   invitations           invitations[]
+  lead_events           lead_events[]
+  lead_import_previews  lead_import_previews[]
+  lead_import_runs      lead_import_runs[]
   mailbox_receipts      mailbox_receipts[]
   query_resolutions     query_resolutions[]
   submissions           submissions[]
@@ -692,6 +695,68 @@ model borrower_messages {
 
   @@unique([application_id, client_message_id])
   @@unique([id, application_id])
+}
+
+model lead_events {
+  id              String   @id @db.Uuid
+  lead_id         String   @db.Uuid
+  actor_id        String   @db.Uuid
+  type            String
+  payload         Json
+  idempotency_key String   @unique
+  created_at      DateTime @default(now()) @db.Timestamptz(6)
+  users           User     @relation(fields: [actor_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  leads           leads    @relation(fields: [lead_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+}
+
+model lead_import_previews {
+  id               String            @id @db.Uuid
+  tenant_id        String            @db.Uuid
+  actor_id         String            @db.Uuid
+  token_hash       String            @unique
+  file_hash        String
+  rows_json        Json
+  expires_at       DateTime          @default(dbgenerated("(now() + '00:30:00'::interval)")) @db.Timestamptz(6)
+  created_at       DateTime          @default(now()) @db.Timestamptz(6)
+  users            User              @relation(fields: [actor_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  lead_import_runs lead_import_runs?
+  leads            leads[]
+}
+
+model lead_import_runs {
+  id                   String               @id @db.Uuid
+  preview_id           String               @unique @db.Uuid
+  actor_id             String               @db.Uuid
+  result_json          Json
+  created_at           DateTime             @default(now()) @db.Timestamptz(6)
+  users                User                 @relation(fields: [actor_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  lead_import_previews lead_import_previews @relation(fields: [preview_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+model leads {
+  id                   String               @id @db.Uuid
+  tenant_id            String               @db.Uuid
+  lead_ref             String
+  business_name        String
+  business_normalized  String
+  contact_name         String?
+  phone                String?
+  email                String?
+  city                 String?
+  category             String?
+  status               String               @default("IMPORTED")
+  version              Int                  @default(1)
+  import_preview_id    String               @db.Uuid
+  source_row           Int
+  created_at           DateTime             @default(now()) @db.Timestamptz(6)
+  updated_at           DateTime             @default(now()) @db.Timestamptz(6)
+  lead_events          lead_events[]
+  lead_import_previews lead_import_previews @relation(fields: [import_preview_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+
+  @@unique([id, tenant_id])
+  @@unique([tenant_id, lead_ref])
+  @@unique([tenant_id, business_normalized, phone], map: "unique_lead_business_phone", where: raw("(phone IS NOT NULL)"))
 }
 
 enum StaffRole {

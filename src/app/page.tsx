@@ -27,6 +27,7 @@ export default async function Home({ searchParams }: { searchParams: Promise<{er
       <h1>Staff access confirmed</h1>
       <p>Signed in as {staff.role === "ADMIN" ? "Admin" : "Analyst"}.</p>
       <p><a href="/applications">View applications</a></p>
+      {staff.role==="ADMIN"&&<p><a href="/leads">Import and review leads</a></p>}
       <form action={signOut}><button>Sign out</button></form>
     </> : <>
       <h1>Staff sign-in</h1>
