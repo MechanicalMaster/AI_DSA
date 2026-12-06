@@ -1,6 +1,6 @@
 # CreditOS design system — VS-01-UX
 
-Status: proposed implementation baseline, before frontend implementation. Date: 6 December 2026 IST. Functional baseline: `a6e095b`. Scope: presentation of implemented VS-01 functionality; master BRD unchanged. The implementation plan and action inventory are in [VS-01-UX.md](VS-01-UX.md).
+Status: implemented for the existing VS-01 screens. Date: 6 December 2026 IST. Functional baseline: `a6e095b`. Scope: presentation of implemented VS-01 functionality; master BRD unchanged. The implementation plan and action inventory are in [VS-01-UX.md](VS-01-UX.md).
 
 ## 1. Direction
 
@@ -15,7 +15,7 @@ A compact financial operations workspace with the navigation discipline of Linea
 
 ## 2. Implementation stack
 
-| Concern | Proposed decision |
+| Concern | Implemented decision |
 |---|---|
 | Framework | Retain installed Next.js 16.5 App Router and React; server components remain the default. |
 | Styling | Tailwind CSS v4 with semantic CSS custom properties in `src/app/globals.css`, imported once by the root layout. Pin compatible packages at implementation. |
@@ -33,7 +33,7 @@ shadcn/ui supplies source-owned components, not a reason to replace current muta
 
 Implement semantic tokens; components must not invent individual colors or spacing scales.
 
-| Token | Proposed value | Role |
+| Token | Value | Role |
 |---|---|---|
 | `background` | `#F6F8FB` | Workspace canvas |
 | `surface` | `#FFFFFF` | Cards, menus, forms |
@@ -42,7 +42,7 @@ Implement semantic tokens; components must not invent individual colors or spaci
 | `foreground` | `#0F172A` | Primary text |
 | `muted-foreground` | `#475569` | Secondary text, labels |
 | `border` | `#E2E8F0` | Noninteractive surface separation |
-| `control-border` | `#64748B` | Controls requiring a distinct boundary |
+| `control-border` | `#475569` | Controls requiring a distinct boundary |
 | `primary` | `#183153` | Navy primary button and emphasis |
 | `primary-foreground` | `#FFFFFF` | Text on navy |
 | `active-surface` | `#E8EDF5` | Active navigation/tabs |
@@ -52,7 +52,7 @@ Implement semantic tokens; components must not invent individual colors or spaci
 | `danger` / surface | `#B91C1C` / `#FEE2E2` | Rejection, failure or destructive action |
 | `info` / surface | `#1D4ED8` / `#DBEAFE` | Active processing/information |
 
-Colors are proposed, not a claim of completed accessibility verification. Measure final combinations: normal text ≥4.5:1, large text and essential control/focus indicators ≥3:1. Do not rely on color alone.
+Automated WCAG A/AA contrast checks and keyboard/reflow checks are part of `tests/browser/ux.spec.ts`. Design targets: normal text ≥4.5:1, large text and essential control/focus indicators ≥3:1. Do not rely on color alone.
 
 ### Type and density
 
@@ -167,3 +167,13 @@ After each frontend increment, run the unchanged functional regression suite and
 Review desktop 1440px and 1280px, tablet 1024px, and borrower/mobile 390px and 360px. Test keyboard navigation, zoom/reflow, long names/IDs, unknown data, failed/stale jobs, permission differences and both replay and live labels. Approved PDF bytes, financial arithmetic, event/outbox semantics, database schemas and API contracts must remain unchanged.
 
 References checked for the proposed integration: installed `node_modules/next/dist/docs/app/getting-started/css.md`, [Tailwind Next.js guide](https://tailwindcss.com/docs/installation/framework-guides/nextjs), [shadcn/ui Next.js setup](https://ui.shadcn.com/docs/installation/next), [Next.js fonts](https://nextjs.org/docs/app/getting-started/fonts) and [Lucide React](https://lucide.dev/guide/react). Exact compatible dependency versions will be recorded when implementation starts.
+
+## 9. Implementation notes
+
+Tailwind CSS and its Turbopack loader are pinned to 4.3.5; Geist 1.9.2 is bundled locally; Lucide React is pinned to 1.88.0. Source-owned shadcn/ui Button/Card primitives use CVA, clsx, tailwind-merge and Radix Slot. Existing labelled native inputs, selects, checkboxes and file controls retain their form contracts. See [third-party notices](THIRD_PARTY_NOTICES.md).
+
+The staff sidebar uses a nonmodal disclosure at compact widths with `aria-expanded`, a controlled navigation region and Escape-to-close/focus restoration. It does not trap focus. Case destinations are real route/section links with `aria-current`; Documents uses the shareable `#documents` anchor and stays available on Overview so existing intake actions remain directly reachable. Top navigation and case destinations stay visible while scrolling. Borrower and invitation pages have a separate minimal shell.
+
+Financial cards use the existing current/pinned saved snapshot. The application metadata fallback is labelled separately and is used only when no saved snapshot exists. Exact decimal strings are grouped without conversion to floating-point numbers. Document badges distinguish scan/extraction states from a source-hash-bound analyst review. Open recorded tasks, unresolved findings and actual events populate the work rail.
+
+No database, domain, adapter, worker, authentication or HTTP contract changes are part of this phase. No PDF renderer changes are included. The full verification record is in [VS-01-UX.md](VS-01-UX.md).

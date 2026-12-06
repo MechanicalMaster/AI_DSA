@@ -1,6 +1,6 @@
 # VS-01-UX — frontend audit and redesign plan
 
-Date: 6 December 2026 IST. Status: audit/design phase complete; frontend implementation has not started in this increment. Functional source baseline: `a6e095b`. Companion specification: [DESIGN_SYSTEM.md](DESIGN_SYSTEM.md).
+Date: 6 December 2026 IST. Status: frontend implementation and regression verification complete. The audit findings below describe the pre-UX baseline. Functional source baseline: `a6e095b`. Companion specification: [DESIGN_SYSTEM.md](DESIGN_SYSTEM.md).
 
 ## 1. Audit conclusion
 
@@ -189,7 +189,7 @@ All rows additionally require the unchanged functional tests, correct role/scope
 
 | Increment | Deliverable | Gate before the next change |
 |---|---|---|
-| UX-00 (this increment) | Audit, route/action inventory, design system, acceptance plan and fresh functional baseline | Documentation reviewed for completeness; no frontend/backend changes |
+| UX-00 (audit baseline) | Audit, route/action inventory, design system, acceptance plan and fresh functional baseline | Documentation reviewed for completeness; no frontend/backend changes |
 | UX-01 | Tailwind/font/tokens and selective shadcn/Lucide primitives; verify actual global CSS loading | Existing 54 tests, typecheck/build; CSS HTTP/computed-style proof; auth/borrower visual smoke |
 | UX-02 | Shared staff shell and minimal borrower/auth shell, existing routes/actions intact | Full regression again; role navigation/keyboard/viewport checks |
 | UX-03 | Borrower 360 overview and Documents first, preserving all existing case actions and links | Full regression again, especially case/document/extraction/onboarding/ownership tests; real draft/partial/error/current-data visual evidence |
@@ -215,4 +215,48 @@ Audit baseline on 6 December: typecheck PASS, 28 unit/configuration tests PASS a
 
 ## 8. Completion definition
 
-VS-01-UX is complete when all implemented screens use the documented system, Borrower 360 unifies the existing workflow without hiding actions, responsive borrower flows are verified, all screen-level criteria pass, and the unchanged regression suite passes after the final frontend change. This audit/design increment alone is not completion of the redesign or of pending functional/live-release gates.
+VS-01-UX is complete when all implemented screens use the documented system, Borrower 360 unifies the existing workflow without hiding actions, responsive borrower flows are verified, all screen-level criteria pass, and the unchanged regression suite passes after the final frontend change. The implementation evidence below records completion of the frontend phase; pending functional/live-release gates remain separate.
+
+## 9. Implementation and verification record
+
+Implemented all 14 existing page routes using the shared light-theme system. Borrower 360 was the first workflow redesign after the CSS/shell foundation. Financials, credit, matching, CAM, lists, evidence, invitation administration and responsive borrower flows followed with a full regression gate between screen increments.
+
+### Preserved boundaries
+
+- Original acceptance test files and assertions are unchanged. `tests/browser/ux.spec.ts` adds five focused presentation tests.
+- `src/domain`, `src/server`, `src/workflows`, `src/adapters`, `prisma`, HTTP route handlers and server-action implementations are unchanged; existing form names, mutation bodies, optimistic versions and role gates are retained.
+- Master BRD, financial calculations, snapshot bindings, worker leases, email/OTP behavior and approved PDF renderers remain unchanged. Test evidence includes approval/hash, stale-send, unknown-delivery and ownership assertions.
+- No live external model/email/voice success is claimed. Tests use disposable databases and replay/injected adapters; this phase does not complete T14/T15 or live release prerequisites.
+
+### Test gates
+
+Every row passed typecheck, production build, unit tests, isolated browser/database tests, synthetic fixture verification and `git diff --check`. Logs are local under `/tmp/<prefix>-*.log`; prefixes include `ux01`, `ux02`, `ux03`, `ux04-financials`, `ux04-credit`, `ux04-policy`, `ux04-cam`, `ux05-applications`, `ux05-leads`, `ux05-lead-detail`, `ux05-query-queue`, `ux05-source`, `ux05-invitation-admin`, `ux06-borrower`, `ux06-invitation` and `ux07-final`.
+
+| Increment | Unit/config | Browser/database | Other gates |
+|---|---:|---:|---|
+| UX-01 foundation | 28 | 26 | PASS |
+| UX-02 shells | 28 | 26 | PASS |
+| UX-03 Borrower 360 | 28 | 26 | PASS |
+| UX-04 financials | 28 | 26 | PASS |
+| UX-04 credit | 28 | 26 | PASS |
+| UX-04 matching | 28 | 26 | PASS |
+| UX-04 CAM | 28 | 26 | PASS |
+| UX-05 applications | 28 | 26 | PASS |
+| UX-05 lead import/list | 28 | 26 | PASS |
+| UX-05 lead detail | 28 | 26 | PASS |
+| UX-05 query queue | 28 | 26 | PASS |
+| UX-05 source evidence | 28 | 26 | PASS |
+| UX-05 invitation admin | 28 | 26 | PASS |
+| UX-06 borrower | 28 | 26 | PASS |
+| UX-06 public invitation | 28 | 26 | PASS |
+| UX-07 accessibility/final | 28 | 31 | PASS |
+
+Final total: **59 tests pass (28 unit/config + 31 browser/database)**. The original 54 regression tests remain intact. Five new UX tests check compiled CSS responses, local Geist loading, real unknown/saved/stale values, keyboard skip/navigation/table focus, role navigation, 1440/1280/1024/768 staff layouts, 360/390 borrower layouts, enlarged reflow, public privacy headers and axe WCAG A/AA checks on the exercised screens. Automated checks supplement visual inspection; they are not an accessibility certification.
+
+Presentation issues were corrected without changing the original tests: the initial Geist fallback, secondary-text contrast/inline-link affordances, duplicate Applications link naming at shell adoption, and the exact `REPLAY_ACCEPTED` status wording. A source-view regression run was interrupted by macOS clamshell sleep on 6 December (11:17–12:24 IST); expired test timers/leases were resolved by rerunning unchanged code in a fresh disposable database. The table records the successful fresh runs.
+
+### Runtime and visual evidence
+
+The local production server is rebuilt and restarted at `http://127.0.0.1:3000`. Browser checks confirm compiled global CSS and self-hosted Geist, one main landmark, working case destinations, and no page-wide overflow in the checked viewports. Synthetic test screenshots are generated at `/tmp/creditos-ux-*.png`; local review captures are retained under `.private/vs01-ux/` (git-ignored). Source screenshots include the genuine local DRAFT/unassigned/unknown case and a fixture-backed reviewed financial workspace.
+
+The sidebar disclosure/native-control choices and dependency pins are recorded in DESIGN_SYSTEM.md. All controls navigate to or perform existing functionality. No search, notifications, dialing, second-lender, sanction or other deferred feature is scaffolded.

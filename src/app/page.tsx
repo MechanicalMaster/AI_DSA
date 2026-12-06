@@ -7,9 +7,13 @@ import { staffFromTicket, staffTicket, verifyPassword } from "../server/staff";
 async function signIn(form: FormData) {
   "use server";
   const subject = String(form.get("subject"));
-  if (!await verifyPassword(subject, String(form.get("password")))) redirect("/?error=credentials");
+  if (!(await verifyPassword(subject, String(form.get("password")))))
+    redirect("/?error=credentials");
   (await cookies()).set("staff", staffTicket(subject), {
-    httpOnly: true, sameSite: "strict", path: "/", maxAge: 1800,
+    httpOnly: true,
+    sameSite: "strict",
+    path: "/",
+    maxAge: 1800,
     secure: process.env.APP_BASE_URL?.startsWith("https://"),
   });
   redirect("/");
@@ -21,25 +25,78 @@ async function signOut() {
   redirect("/");
 }
 
-export default async function Home({ searchParams }: { searchParams: Promise<{error?: string}> }) {
+export default async function Home({
+  searchParams,
+}: {
+  searchParams: Promise<{ error?: string }>;
+}) {
   const staff = await staffFromTicket((await cookies()).get("staff")?.value);
-  const content = <main className={staff?"account-page":"auth-card"}>
-    <p className="eyebrow">CreditOS · Synthetic demo</p>
-    {staff ? <>
-      <h1>Staff access confirmed</h1>
-      <p>Signed in as {staff.role === "ADMIN" ? "Admin" : "Analyst"}.</p>
-      <p><a href="/applications">View applications</a></p>
-      {staff.role==="ADMIN"&&<p><a href="/leads">Import and review leads</a></p>}
-      <form action={signOut}><button>Sign out</button></form>
-    </> : <>
-      <h1>Staff sign-in</h1>
-      {(await searchParams).error === "credentials" && <p role="alert">Sign-in failed. Check the account and its password.</p>}
-      <form action={signIn}>
-        <p><label>Account <select name="subject"><option value="demo-admin">Admin</option><option value="demo-analyst">Analyst</option></select></label></p>
-        <p><label>Password <input type="password" name="password" autoComplete="current-password" required /></label></p>
-        <button>Sign in</button>
-      </form>
-    </>}
-  </main>;
-  return staff ? <AppShell>{content}</AppShell> : <div className="auth-screen"><div className="auth-brand"><Layers3 size={25} aria-hidden="true"/>CreditOS</div>{content}<p className="auth-footer">Credit operations, with evidence at every step.</p></div>;
+  const content = (
+    <main className={staff ? "account-page" : "auth-card"}>
+      <p className="eyebrow">CreditOS · Synthetic demo</p>
+      {staff ? (
+        <>
+          <h1>Staff access confirmed</h1>
+          <p>Signed in as {staff.role === "ADMIN" ? "Admin" : "Analyst"}.</p>
+          <p>
+            <a href="/applications">View applications</a>
+          </p>
+          {staff.role === "ADMIN" && (
+            <p>
+              <a href="/leads">Import and review leads</a>
+            </p>
+          )}
+          <form action={signOut}>
+            <button>Sign out</button>
+          </form>
+        </>
+      ) : (
+        <>
+          <h1>Staff sign-in</h1>
+          {(await searchParams).error === "credentials" && (
+            <p role="alert">
+              Sign-in failed. Check the account and its password.
+            </p>
+          )}
+          <form action={signIn}>
+            <p>
+              <label>
+                Account{" "}
+                <select name="subject">
+                  <option value="demo-admin">Admin</option>
+                  <option value="demo-analyst">Analyst</option>
+                </select>
+              </label>
+            </p>
+            <p>
+              <label>
+                Password{" "}
+                <input
+                  type="password"
+                  name="password"
+                  autoComplete="current-password"
+                  required
+                />
+              </label>
+            </p>
+            <button>Sign in</button>
+          </form>
+        </>
+      )}
+    </main>
+  );
+  return staff ? (
+    <AppShell>{content}</AppShell>
+  ) : (
+    <div className="auth-screen">
+      <div className="auth-brand">
+        <Layers3 size={25} aria-hidden="true" />
+        CreditOS
+      </div>
+      {content}
+      <p className="auth-footer">
+        Credit operations, with evidence at every step.
+      </p>
+    </div>
+  );
 }
