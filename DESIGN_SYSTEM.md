@@ -1,0 +1,169 @@
+# CreditOS design system — VS-01-UX
+
+Status: proposed implementation baseline, before frontend implementation. Date: 6 December 2026 IST. Functional baseline: `a6e095b`. Scope: presentation of implemented VS-01 functionality; master BRD unchanged. The implementation plan and action inventory are in [VS-01-UX.md](VS-01-UX.md).
+
+## 1. Direction
+
+A compact financial operations workspace with the navigation discipline of Linear, the numerical clarity of Stripe and the record-centric layout of Attio. These are design references, not templates to copy or dependencies on those products.
+
+- Light theme, white surfaces, slate structure and navy primary actions.
+- Desktop-first staff workspace; responsive, focused borrower interfaces.
+- Persistent case context across documents, financials, credit, matching and CAM.
+- High information density through alignment and grouping, not small unreadable text.
+- Every visible control either performs an existing action or navigates to an existing view. No decorative search boxes, notification counters, fake filters or calling buttons.
+- Preserve uncertainty, evidence provenance, human approval boundaries and replay/live distinctions.
+
+## 2. Implementation stack
+
+| Concern | Proposed decision |
+|---|---|
+| Framework | Retain installed Next.js 16.5 App Router and React; server components remain the default. |
+| Styling | Tailwind CSS v4 with semantic CSS custom properties in `src/app/globals.css`, imported once by the root layout. Pin compatible packages at implementation. |
+| Build integration | Follow the installed Next.js CSS guide: Turbopack-compatible Tailwind loader for the current build pipeline. Validate the supported integration before adopting generic PostCSS instructions; no Next.js upgrade is part of UX. |
+| Components | Locally owned shadcn/ui primitives, added selectively under `src/components/ui`; no separate hosted UI service. |
+| Icons | Named `lucide-react` imports, generally 16px, 1.5–2px stroke. Decorative icons are aria-hidden. |
+| Typography | Geist Sans, locally bundled/self-hosted through Next.js font support; system-ui fallback. Geist Mono only for technical identifiers when needed. No runtime external font request. |
+| Composition | Shared server-rendered shell and presentation components; small client boundaries for existing interactive forms/disclosures. |
+| Charts | No charts required for the first pass. If later useful, show only actual persisted data with an equivalent table; no invented trends. |
+| PDF | Existing standalone CAM/placeholder renderers and approved artifact hashes are outside the styling migration. |
+
+shadcn/ui supplies source-owned components, not a reason to replace current mutations or validation. Do not run a project initializer that overwrites existing configuration or routes. Keep legacy CSS modules working during migration; retire conflicting workbench selectors only with the corresponding page conversion and regression run.
+
+## 3. Tokens
+
+Implement semantic tokens; components must not invent individual colors or spacing scales.
+
+| Token | Proposed value | Role |
+|---|---|---|
+| `background` | `#F6F8FB` | Workspace canvas |
+| `surface` | `#FFFFFF` | Cards, menus, forms |
+| `surface-muted` | `#F1F5F9` | Table headers, inset areas |
+| `sidebar` | `#F8FAFC` | Persistent staff navigation |
+| `foreground` | `#0F172A` | Primary text |
+| `muted-foreground` | `#475569` | Secondary text, labels |
+| `border` | `#E2E8F0` | Noninteractive surface separation |
+| `control-border` | `#64748B` | Controls requiring a distinct boundary |
+| `primary` | `#183153` | Navy primary button and emphasis |
+| `primary-foreground` | `#FFFFFF` | Text on navy |
+| `active-surface` | `#E8EDF5` | Active navigation/tabs |
+| `link` / `focus-ring` | `#2563EB` | Links and keyboard focus |
+| `success` / surface | `#166534` / `#DCFCE7` | Verified successful operation |
+| `warning` / surface | `#92400E` / `#FEF3C7` | Review, stale or blocked state |
+| `danger` / surface | `#B91C1C` / `#FEE2E2` | Rejection, failure or destructive action |
+| `info` / surface | `#1D4ED8` / `#DBEAFE` | Active processing/information |
+
+Colors are proposed, not a claim of completed accessibility verification. Measure final combinations: normal text ≥4.5:1, large text and essential control/focus indicators ≥3:1. Do not rely on color alone.
+
+### Type and density
+
+- Body: 14px / 20px, weight 400. Secondary labels: 12px / 16px, weight 500; avoid lower sizes for required reading.
+- Main page title: 24–28px / 32px, weight 600. Section heading: 16px / 24px, weight 600.
+- Key financial amount: 24px / 32px, weight 600; tabular numerals. Supporting amount: 14px / 20px.
+- Spacing: 4, 8, 12, 16, 24, 32px. Staff page padding 24px, reduced to 16px on narrow screens.
+- Staff controls: 36px height by default; table rows approximately 40px, expanding for meaningful wrapped content.
+- Borrower controls: at least 44px touch targets; labels remain visible above fields.
+- Radius: 6px controls, 8px cards, 10px dialogs. Subtle shadow only for overlays/elevation, not every card.
+- Horizontal rules and alignment establish hierarchy; avoid excessive nested cards.
+
+### Financial formatting
+
+- INR and period must be visible. Use Indian grouping with explicit `INR`/₹; lakh displays must say lakh or L.
+- Treat canonical amounts as decimal strings. Display conversion/rounding never changes stored values or domain calculations. Keep exact INR available alongside compact lakh amounts.
+- Right-align numeric table columns; use consistent decimal precision and tabular numerals.
+- Ratios show the existing fraction-to-percent or multiple convention, with definitions and periods. Never silently change the formula.
+- Unknown is `Unknown` or an em dash with an explanatory label, never zero. Zero remains an actual zero. Negative cash is visibly negative.
+- Reviewed, extracted and borrower-declared values have distinct provenance labels. Borrower confirmation is not analyst review.
+- A pending/stale analysis is not a current saved snapshot. Do not promote a computed preview into a verified metric card.
+- Raw GST variance remains visible after reconciliation; resolved residual is a separate field.
+- Indicative finance is not affordability verification, sanction or lender approval.
+
+## 4. Application shell
+
+### Staff
+
+- Sidebar: 232px expanded; CreditOS wordmark; Applications, Leads (admin only), Credit queries (assigned-analyst context), and an account/home link. Show only implemented destinations appropriate to the role.
+- Top bar: 56px; breadcrumbs, replay/live environment label, existing staff identity/role and working account navigation. Preserve reachable existing sign-out rather than fabricating an unconnected account menu.
+- Page header: title, concise context and contextual existing actions; one primary action at a time where appropriate.
+- Main area: flexible, readable width, with two-column content plus a 300–320px task/activity rail when space allows.
+- Case header and navigation persist across the existing case subroutes. Active location uses `aria-current`.
+- Do not put nested `main` landmarks in shell/page composition. Provide one skip link and one main content target.
+
+### Borrower and invitation
+
+- Separate minimal branded header, no staff sidebar, staff links, task counts or internal risk data.
+- Centered readable column, approximately 680–760px maximum, fluid down to 360px.
+- One question or confirmation focus at a time, visible progress, document checklist and assistance access.
+- Invitation/OTP keeps the generic pre-verification content and no-store/no-referrer behavior.
+- Never load third-party analytics or assets on token/OTP pages as part of this phase.
+
+### Responsive behavior
+
+- ≥1280px: full sidebar, overview/content and task rail.
+- 1024–1279px: narrower shell; task rail can stack under content.
+- 768–1023px: collapsible sidebar using an accessible sheet; do not hide required actions.
+- 360–767px: single-column content, stacked cards, wrapping page actions; borrower forms remain full width.
+- Dense tables scroll within a labelled container; the whole page should not scroll sideways. IDs/hashes wrap or disclose without losing access to their full values.
+- Respect reduced motion. No animation is required to understand a job state.
+
+## 5. Shared components
+
+Add only what the migrated screens use:
+
+- shadcn/ui primitives: Button, Badge, Card, Input, Label, Textarea, native-compatible Select, Checkbox, Table, Alert, Separator, Breadcrumb, Sheet, Dialog/AlertDialog and Skeleton where real loading exists.
+- `AppShell`, `PageHeader`, `CaseHeader`, `CaseNavigation`, `ApplicationProgress`.
+- `StatusBadge`, `SourceModeBadge`, `ProvenanceLabel`, `MetricCard`, `MoneyValue`, `EmptyState`, `InlineFeedback`.
+- `DocumentStatusRow`, `UploadPanel`, `TaskList`, `ActivityTimeline`, `SourceReference`.
+- Existing `Upload`, `Command`, `NarrativeEditor`, `ImportLeads`, `Verification`, `Interview` and `BorrowerSignout` remain functional adapters. Restyle/combine their presentation without changing their requests, server actions or guard semantics.
+
+Route navigation uses real links styled as tabs; do not apply ARIA tab roles to links without implementing tab-panel keyboard semantics. Local Overview/Documents panels may use accessible shadcn tabs with a shareable URL query, retaining `/applications/[id]` as the default overview. Financials, Credit review, Lender matching and CAM keep their existing URLs.
+
+## 6. State language and interaction
+
+| Situation | Presentation rule |
+|---|---|
+| DRAFT / ONBOARDING / COLLECTING | Neutral/current-stage label; no credit-ready implication. |
+| QUARANTINED | “Scanning pending”; never show an unsafe download as ready. |
+| READY + extraction PENDING | “Scanned · extraction pending”; distinct from parsed/reviewed. |
+| PARSED | “Extracted · review required” unless an actual review is recorded. |
+| MANUAL_REVIEW / failed job | Warning/error with the existing retry/help path and actual reason. |
+| HOLD / REJECTED | Explicit branch state. Do not imply all previous steps are complete from stage index alone. |
+| Stale/invalidated approval | Warning, preserved historical version, refresh/review navigation. |
+| PASS / FAIL / UNKNOWN policy | Separate textual outcomes. PASS is preliminary matching only. |
+| REPLAY_ACCEPTED | Explicit “Replay · no external email”; never style as actual mailbox receipt. |
+| ACCEPTED | “Provider accepted”; separate recipient-server delivery and actual receipt verification. |
+| UNKNOWN_DELIVERY | Prominent “Do not resend”; retain the real reconciliation path. |
+| SUBMITTED | Sent snapshot and existing test-submission meaning; no sanction implication or automatic resubmit. |
+
+Forms retain visible labels, validation messages, name attributes, payload identifiers and optimistic versions. Preserve current accessible action names used by regression tests. Errors stay near the responsible field/action and in an alert; success/progress use an appropriate status region. Busy buttons prevent accidental duplicate interaction without claiming new backend guarantees.
+
+Keyboard users can reach all navigation, sources and actions. Focus is visible and restored after a modal/disclosure. Icons do not replace action text. Do not hide original controls offscreen to satisfy tests while substituting decorative ones.
+
+## 7. Borrower 360 first implementation
+
+Suggested desktop composition:
+
+```text
+Sidebar | Applications / Borrower / Overview                  Mode · Account
+        | Borrower name   State · Analyst · Version             Real action
+        | Actual application progress
+        | Overview | Documents | Financials | Credit review | Lender matching | CAM
+        | Reviewed financial cards (or explicit missing/stale states)
+        | Summary and metadata                 | Next actions / real blockers
+        | Current document checklist + upload | Outstanding recorded tasks
+        | Borrower declarations               | Activity history
+        | Existing source facts and selection controls remain reachable in Documents
+```
+
+All content is populated from the current authorized case, existing source facts, documents, analysis snapshots, policy results, findings, approvals, tasks and events. Missing data receives an actionable empty state, not a sample number. Show long identifiers and cryptographic hashes in details rather than as the dominant heading; keep full values accessible.
+
+First-pass financial cards: requested/reviewed amount, reviewed revenue with its fiscal period, indicative funding decision/amount and minimum projected cash. Add raw GST variance only when an actual aligned comparison exists. Clearly label any separately shown borrower declaration. Do not copy the fictional fixture values into presentation code.
+
+Next actions are navigation/organization of existing capabilities: assign analyst, upload/review documents, review source facts, open financial assumptions/recalculation, resolve a material query, inspect matching, review CAM or reconcile delivery. Use existing server authority for eligibility; a presentation heuristic must not grant approval or auto-run a mutation.
+
+## 8. Verification
+
+After each frontend increment, run the unchanged functional regression suite and appropriate type/build checks. Validate styling through an actual compiled CSS response and computed styles, not only a successful dependency install. Add focused visual/accessibility checks without weakening acceptance assertions.
+
+Review desktop 1440px and 1280px, tablet 1024px, and borrower/mobile 390px and 360px. Test keyboard navigation, zoom/reflow, long names/IDs, unknown data, failed/stale jobs, permission differences and both replay and live labels. Approved PDF bytes, financial arithmetic, event/outbox semantics, database schemas and API contracts must remain unchanged.
+
+References checked for the proposed integration: installed `node_modules/next/dist/docs/app/getting-started/css.md`, [Tailwind Next.js guide](https://tailwindcss.com/docs/installation/framework-guides/nextjs), [shadcn/ui Next.js setup](https://ui.shadcn.com/docs/installation/next), [Next.js fonts](https://nextjs.org/docs/app/getting-started/fonts) and [Lucide React](https://lucide.dev/guide/react). Exact compatible dependency versions will be recorded when implementation starts.
