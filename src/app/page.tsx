@@ -1,3 +1,5 @@
+import { AppShell } from "../components/app-shell";
+import { Layers3, ArrowRight } from "lucide-react";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { staffFromTicket, staffTicket, verifyPassword } from "../server/staff";
@@ -21,8 +23,8 @@ async function signOut() {
 
 export default async function Home({ searchParams }: { searchParams: Promise<{error?: string}> }) {
   const staff = await staffFromTicket((await cookies()).get("staff")?.value);
-  return <main style={{maxWidth: 460, margin: "12vh auto", padding: 24, fontFamily: "system-ui"}}>
-    <p>CreditOS · Synthetic demo</p>
+  const content = <main className={staff?"account-page":"auth-card"}>
+    <p className="eyebrow">CreditOS · Synthetic demo</p>
     {staff ? <>
       <h1>Staff access confirmed</h1>
       <p>Signed in as {staff.role === "ADMIN" ? "Admin" : "Analyst"}.</p>
@@ -39,4 +41,5 @@ export default async function Home({ searchParams }: { searchParams: Promise<{er
       </form>
     </>}
   </main>;
+  return staff ? <AppShell>{content}</AppShell> : <div className="auth-screen"><div className="auth-brand"><Layers3 size={25} aria-hidden="true"/>CreditOS</div>{content}<p className="auth-footer">Credit operations, with evidence at every step.</p></div>;
 }

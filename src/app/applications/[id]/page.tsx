@@ -19,7 +19,7 @@ export default async function CaseDetail({ params, searchParams }: { params: Pro
   const selections=await database().fact_selections.findMany({where:{application_id:app.id},include:{facts:true}});
   const analysts=staff.role==="ADMIN" ? await database().user.findMany({where:{tenantId:staff.tenantId,active:true,role:"ANALYST"}}) : [];
   return <main>
-    <a href="/applications">Applications</a>
+    <a href="/applications" aria-label="Back to applications">Applications</a>
     <h1>{app.borrowers.display_name}</h1>
     <dl>
       <dt>Application ID</dt><dd>{app.id}</dd>
