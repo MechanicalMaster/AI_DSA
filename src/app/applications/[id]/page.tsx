@@ -1,3 +1,7 @@
+import { CaseHeader, ApplicationProgress, MetricCard, MoneyValue, EmptyState, StatusBadge } from "../../../components/case-workspace";
+import { Card, CardHeader, CardTitle, CardContent } from "../../../components/ui/card";
+import { ArrowRight, FileText, Clock3, ListChecks } from "lucide-react";
+import { currentFinancials } from "../../../domain/financials/snapshots";
 import { cookies } from "next/headers";
 import { notFound, redirect } from "next/navigation";
 import { staffFromTicket } from "../../../server/staff";
@@ -18,9 +22,23 @@ export default async function CaseDetail({ params, searchParams }: { params: Pro
   const help=await database().borrower_help_requests.findMany({where:{application_id:app.id},orderBy:{created_at:"desc"}});
   const selections=await database().fact_selections.findMany({where:{application_id:app.id},include:{facts:true}});
   const analysts=staff.role==="ADMIN" ? await database().user.findMany({where:{tenantId:staff.tenantId,active:true,role:"ANALYST"}}) : [];
-  return <main>
-    <a href="/applications" aria-label="Back to applications">Applications</a>
-    <h1>{app.borrowers.display_name}</h1>
+  const {snapshot}=await currentFinancials(app.id);
+  const result=snapshot?.result;
+  const tasks=await database().manual_tasks.findMany({where:{application_id:app.id},orderBy:{created_at:"desc"}});
+  const findings=await database().credit_findings.findMany({where:{application_id:app.id,status:{not:"RESOLVED"}},include:{credit_queries:true}});
+  const next=!app.analyst_id?{href:"#assignment",title:"Assign an analyst",detail:"An assigned analyst reviews source evidence and financial assumptions."}:!documents.length?{href:"#documents",title:"Collect source documents",detail:"Upload financials, bank statements and GST returns to begin assessment."}:!selections.length?{href:"#source-facts",title:"Review extracted evidence",detail:"Source facts need analyst selection before they enter the financial analysis."}:findings.length?{href:"/applications/"+app.id+"/credit",title:"Review outstanding credit queries",detail:"Resolve findings with source evidence in the credit review workspace."}:{href:"/applications/"+app.id+"/financials",title:"Review financial analysis",detail:"Check the current snapshot, assumptions and source inputs before proceeding."};
+  return <main className="borrower-360">
+    <CaseHeader id={app.id} name={app.borrowers.display_name} state={app.state} analyst={app.users?.authSubject} version={app.version} admin={staff.role==="ADMIN"}/>
+    <ApplicationProgress state={app.state}/>
+    <div className="section-caption"><h2>Financial summary</h2><a href={"/applications/"+app.id+"/financials"}>Open financial workbench <ArrowRight size={14} aria-hidden="true"/></a></div>
+    <div className="metrics-grid">
+      <MetricCard label="Requested amount · INR" value={<MoneyValue value={result?.recommendation.requested??app.requested_amount?.toFixed(2)}/>} detail={snapshot?"Current saved analysis":"Application metadata · assessment pending"}/>
+      <MetricCard label={"Reviewed revenue · "+(result?.currentPeriod??"FY pending")} value={<MoneyValue value={result?.spread.find(r=>r.key==="revenue")?.current}/>} detail={snapshot?"Analyst-selected source values · INR":"Awaiting a current saved analysis"}/>
+      <MetricCard label="Indicative finance · INR" value={<MoneyValue value={result?.recommendation.amount}/>} detail={result?result.recommendation.decision.replaceAll("_"," "):"Pending assessment · not lender approval"}/>
+      <MetricCard label="Minimum projected cash · INR" value={<MoneyValue value={result?.recommendation.minimumCash}/>} detail={snapshot?"180-day base forecast · saved snapshot":"Awaiting reviewed assumptions"}/>
+    </div>
+    <div className="case-columns"><div className="case-primary">
+    <Card id="application-metadata"><CardHeader><CardTitle>Application overview</CardTitle></CardHeader><CardContent>
     <dl>
       <dt>Application ID</dt><dd>{app.id}</dd>
       <dt>State</dt><dd>{app.state}</dd>
@@ -28,21 +46,18 @@ export default async function CaseDetail({ params, searchParams }: { params: Pro
       <dt>Assigned analyst</dt><dd>{app.users?.authSubject ?? "Unassigned"}</dd>
       <dt>Requested amount</dt><dd>{app.requested_amount ? "INR " + app.requested_amount.toFixed(2) : "Unknown"}</dd>
     </dl>
-    {staff.role==="ADMIN" && <form action={assignAnalyst}>
+    {staff.role==="ADMIN" && <form id="assignment" className="inline-form" action={assignAnalyst}>
       <input type="hidden" name="applicationId" value={app.id}/><input type="hidden" name="expectedVersion" value={app.version}/>
       <label>Analyst <select name="analystId">{analysts.map(a=><option key={a.id} value={a.id}>{a.authSubject}</option>)}</select></label>
       <button>Assign analyst</button>
     </form>}
     {(await searchParams).review==="failed" && <p role="alert">Fact selection failed. Refresh the case and check source evidence, confidence and analyst assignment.</p>}
-    <p><a href={"/applications/"+app.id+"/financials"}>Financial workbench</a></p>
-    <p><a href={"/applications/"+app.id+"/credit"}>Credit review</a></p>
-    <p><a href={"/applications/"+app.id+"/policy"}>Lender policy match</a> · <a href={"/applications/"+app.id+"/cam"}>CAM review and submission</a> · <a href={"/applications/"+app.id+"/invitation"}>Borrower invitation</a></p>
-    <h2>Outstanding work</h2>
-    <p>Document collection, assessment and approvals are pending. This manually created case starts in DRAFT.</p>
-    <p><a href={"/api/applications/" + app.id + "/placeholder"}>Download placeholder PDF</a></p>
-    <h2>Documents</h2>
+    <p className="supporting-link"><a href={"/api/applications/" + app.id + "/placeholder"}>Download placeholder PDF</a> · Draft record only, not a completed CAM.</p>
+    </CardContent></Card>
+    <Card id="documents"><CardHeader><CardTitle>Documents</CardTitle><p className="text-muted-foreground">{documents.length} uploaded · {documents.filter(d=>d.status==="READY").length} scanned · {documents.filter(d=>d.extraction_status==="PARSED").length} extracted</p></CardHeader><CardContent>
+
     <p>PDF only, up to 20 MB and 100 pages. Files stay in quarantine until scanning and validation succeed.</p>
-    <Upload applicationId={app.id} />
+    <div className="upload-panel"><FileText size={22} aria-hidden="true"/><div><h3>Upload a source document</h3><p>Private PDF upload · scanning before access</p></div><Upload applicationId={app.id} /></div>
     <p><a href={"/applications/" + app.id}>Refresh document status</a></p>
     {documents.length ? <ul>{documents.map(document => <li key={document.id}>
       <p>Document {document.id} — {document.status} — version {document.version}</p>
@@ -53,11 +68,13 @@ export default async function CaseDetail({ params, searchParams }: { params: Pro
       {document.issue && <p>{document.issue}</p>}
       {document.status === "QUARANTINED" && <p>Scanning pending. If this persists, ask the operator to check the worker and ClamAV.</p>}
       {document.status === "READY" && <a href={"/api/documents/" + document.id + "/view"}>Download scanned PDF</a>}
-    </li>)}</ul> : <p>No documents uploaded.</p>}
-    <h2>Borrower declarations</h2><p>Confirmed by the borrower; analyst verification remains required.</p>
+    </li>)}</ul> : <EmptyState title="No documents uploaded.">Add a searchable PDF to start collecting evidence.</EmptyState>}
+    </CardContent></Card>
+    <Card><CardHeader><CardTitle>Borrower declarations</CardTitle></CardHeader><CardContent><p>Confirmed by the borrower; analyst verification remains required.</p>
     {declarations.map(f=><p key={f.id}>{f.key} · {(f.value_json as {value:string}).value} {f.unit} · {f.status}</p>)}
-    <h2>Assistance requests</h2>{help.map(h=><p key={h.id}>{h.note} · Manual task {h.task_id}</p>)}
-    <h2>Extracted facts</h2>
+    {!declarations.length&&<p className="text-muted-foreground">No borrower declarations recorded.</p>}
+    </CardContent></Card>
+    <Card id="source-facts"><CardHeader><CardTitle>Extracted facts</CardTitle></CardHeader><CardContent>
     <p>Extraction mode {process.env.MODE==="live"?"live model":"recorded replay"}. Select facts after reviewing their source.</p>
     {facts.length ? <ul>{facts.map(fact=>{
       const value=fact.value_json as {value:string|null;confidence:number};
@@ -73,9 +90,21 @@ export default async function CaseDetail({ params, searchParams }: { params: Pro
         </form>}
       </li>;
     })}</ul> : <p>No extracted facts yet.</p>}
-    <h2>Timeline</h2>
-    <ul>{app.workflow_events.map(event => <li key={event.id}>
-      <time dateTime={event.occurred_at.toISOString()}>{event.occurred_at.toLocaleString("en-IN", { timeZone: "Asia/Kolkata" })} IST</time> — {event.type}
-    </li>)}</ul>
+    </CardContent></Card>
+    </div><aside className="case-rail" aria-label="Tasks and activity">
+      <section className="next-action"><p className="eyebrow">Suggested next action</p><h2>{next.title}</h2><p>{next.detail}</p><a href={next.href}>Continue review <ArrowRight size={15} aria-hidden="true"/></a><p className="rail-note">Actions remain subject to your role and the current case version.</p></section>
+      <Card><CardHeader><CardTitle>Outstanding work</CardTitle></CardHeader><CardContent>
+       {!app.analyst_id&&<p><ListChecks size={15} aria-hidden="true"/> Analyst assignment pending</p>}
+       {!documents.length&&<p>Source documents not yet collected.</p>}
+       {documents.filter(d=>d.status!=="READY"||d.extraction_status!=="PARSED").map(d=><p key={d.id}>Document processing: <StatusBadge value={d.status!=="READY"?d.status:d.extraction_status}/></p>)}
+       {findings.map(f=><p key={f.id}><a href={"/applications/"+app.id+"/credit"}>{f.credit_queries?.question??"Credit finding"}</a> · {f.status}</p>)}
+       {tasks.map(t=><p key={t.id}>{t.kind.replaceAll("_"," ")} · {t.status}</p>)}
+       {!tasks.length&&!findings.length&&documents.length>0&&<p>No recorded tasks or unresolved credit findings. Review and approval gates still apply.</p>}
+       <h3>Assistance requests</h3>{help.length?help.map(h=><p key={h.id}>{h.note} · Manual task {h.task_id}</p>):<p className="text-muted-foreground">No assistance requested.</p>}
+      </CardContent></Card>
+      <Card><CardHeader><CardTitle>Activity history</CardTitle></CardHeader><CardContent><ol className="activity-timeline">
+      {app.workflow_events.map(event=><li key={event.id}><span className="activity-dot"/><p>{event.type}</p><time dateTime={event.occurred_at.toISOString()}>{event.occurred_at.toLocaleString("en-IN",{timeZone:"Asia/Kolkata"})} IST</time></li>)}
+      </ol>{!app.workflow_events.length&&<p>No activity recorded.</p>}</CardContent></Card>
+    </aside></div>
   </main>;
 }

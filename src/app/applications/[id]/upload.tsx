@@ -1,4 +1,6 @@
 "use client";
+import { Button } from "../../../components/ui/button";
+import { UploadCloud } from "lucide-react";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 
@@ -22,7 +24,7 @@ export function Upload({ applicationId }: { applicationId: string }) {
     finally { setBusy(false); }
   }}>
     <label>PDF document <input name="file" type="file" accept=".pdf,application/pdf" required disabled={busy} /></label>
-    <button disabled={busy}>{busy ? "Uploading…" : "Upload PDF"}</button>
+    <Button disabled={busy}><UploadCloud size={16} aria-hidden="true"/>{busy ? "Uploading…" : "Upload PDF"}</Button>
     <p role="status">{message}</p>
   </form>;
 }
