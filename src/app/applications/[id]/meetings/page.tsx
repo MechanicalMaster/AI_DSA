@@ -1,0 +1,5 @@
+import { cookies } from "next/headers";import { redirect,notFound } from "next/navigation";
+import { staffFromTicket } from "../../../../server/staff";import { visibleCase } from "../../../../domain/applications/cases";
+import { meetings } from "../../../../domain/meetings/service";import { CaseContext } from "../../../../components/case-workspace";
+import { PageHeader } from "../../../../components/page-header";import { MeetingList } from "./list";
+export default async function Page({params}:{params:Promise<{id:string}>}){const actor=await staffFromTicket((await cookies()).get('staff')?.value);if(!actor)redirect('/');const app=await visibleCase(actor.id,(await params).id);if(!app)notFound();const data=await meetings(actor.id,app.id);return <main><CaseContext id={app.id} name={app.borrowers.display_name} state={app.state}/><PageHeader title="Merchant meetings" description="Schedule a visit, capture notes and follow-ups, and review consented conversation evidence."/><MeetingList id={app.id} data={JSON.parse(JSON.stringify(data))}/></main>;}

@@ -33,6 +33,11 @@ model User {
   voice_calls           voice_calls[]
   workflow_events       workflow_events[]
 
+  merchant_meetings merchant_meetings[] @relation("MeetingAnalyst")
+  meeting_captures meeting_captures[] @relation("CaptureAnalyst")
+  meeting_entries meeting_entries[] @relation("MeetingEntryAuthor")
+  meeting_followups meeting_followups[] @relation("MeetingTaskAuthor")
+
   @@map("users")
 }
 
@@ -80,6 +85,8 @@ model applications {
   query_resolutions                         query_resolutions[]
   submissions                               submissions[]
   workflow_events                           workflow_events[]
+
+  merchant_meetings merchant_meetings[]
 
   @@unique([id, tenant_id])
 }
@@ -869,4 +876,91 @@ model borrower_voice_attempts {
  applications applications @relation(fields:[application_id],references:[id],onDelete:NoAction,onUpdate:NoAction)
  borrower_sessions borrower_sessions @relation(fields:[session_id,application_id],references:[id,application_id],onDelete:NoAction,onUpdate:NoAction)
  @@index([application_id,created_at],map:"borrower_voice_rate")
+}
+
+model merchant_meetings {
+ id String @id @db.Uuid
+ application_id String @db.Uuid
+ analyst_id String @db.Uuid
+ title String
+ purpose String
+ location String @default("")
+ timezone String @default("Asia/Kolkata")
+ scheduled_start DateTime @db.Timestamptz(6)
+ scheduled_end DateTime @db.Timestamptz(6)
+ merchant_confirmed Boolean @default(false)
+ status String @default("SCHEDULED")
+ version Int @default(1)
+ started_at DateTime? @db.Timestamptz(6)
+ ended_at DateTime? @db.Timestamptz(6)
+ created_at DateTime @default(now()) @db.Timestamptz(6)
+ updated_at DateTime @default(now()) @db.Timestamptz(6)
+ applications applications @relation(fields:[application_id],references:[id],onDelete:NoAction,onUpdate:NoAction)
+ users User @relation("MeetingAnalyst",fields:[analyst_id],references:[id],onDelete:NoAction,onUpdate:NoAction)
+ meeting_captures meeting_captures[]
+ meeting_entries meeting_entries[]
+ meeting_followups meeting_followups[]
+ @@unique([id,application_id])
+ @@index([application_id,scheduled_start],map:"merchant_meeting_schedule")
+}
+model meeting_captures {
+ id String @id @db.Uuid
+ meeting_id String @db.Uuid
+ application_id String @db.Uuid
+ analyst_id String @db.Uuid
+ status String
+ mode String
+ language String
+ consent_version String
+ consent_note String
+ processing_consent Boolean
+ retention_consent Boolean
+ provider_id String? @unique
+ provider_model String?
+ controller_token String? @db.Uuid
+ lease_until DateTime? @db.Timestamptz(6)
+ controller_ready Boolean @default(false)
+ client_until DateTime @db.Timestamptz(6)
+ auth_expires_at DateTime @db.Timestamptz(6)
+ expires_at DateTime @db.Timestamptz(6)
+ started_at DateTime @default(now()) @db.Timestamptz(6)
+ ended_at DateTime? @db.Timestamptz(6)
+ issue String?
+ merchant_meetings merchant_meetings @relation(fields:[meeting_id,application_id],references:[id,application_id],onDelete:NoAction,onUpdate:NoAction)
+ users User @relation("CaptureAnalyst",fields:[analyst_id],references:[id],onDelete:NoAction,onUpdate:NoAction)
+ meeting_entries meeting_entries[]
+ @@unique([id,meeting_id,application_id])
+ @@index([status,expires_at],map:"meeting_capture_poll")
+ @@unique([analyst_id],map:"one_analyst_meeting_capture",where:raw("status IN ('CONNECTING','ACTIVE')"))
+}
+model meeting_entries {
+ id String @id @db.Uuid
+ meeting_id String @db.Uuid
+ application_id String @db.Uuid
+ author_id String? @db.Uuid
+ kind String
+ body String
+ capture_id String? @db.Uuid
+ provider_item_id String?
+ offset_ms Int?
+ created_at DateTime @default(now()) @db.Timestamptz(6)
+ merchant_meetings merchant_meetings @relation(fields:[meeting_id,application_id],references:[id,application_id],onDelete:NoAction,onUpdate:NoAction)
+ meeting_captures meeting_captures? @relation(fields:[capture_id,meeting_id,application_id],references:[id,meeting_id,application_id],onDelete:NoAction,onUpdate:NoAction)
+ users User? @relation("MeetingEntryAuthor",fields:[author_id],references:[id],onDelete:NoAction,onUpdate:NoAction)
+ @@unique([id,meeting_id,application_id])
+ @@unique([capture_id,provider_item_id])
+}
+model meeting_followups {
+ merchant_meetings merchant_meetings @relation(fields:[meeting_id,application_id],references:[id,application_id],onDelete:NoAction,onUpdate:NoAction)
+ users User @relation("MeetingTaskAuthor",fields:[created_by],references:[id],onDelete:NoAction,onUpdate:NoAction)
+ id String @id @db.Uuid
+ meeting_id String @db.Uuid
+ application_id String @db.Uuid
+ created_by String @db.Uuid
+ title String
+ due_at DateTime @db.Timestamptz(6)
+ status String @default("OPEN")
+ version Int @default(1)
+ created_at DateTime @default(now()) @db.Timestamptz(6)
+ updated_at DateTime @default(now()) @db.Timestamptz(6)
 }

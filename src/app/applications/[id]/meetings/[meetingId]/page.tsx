@@ -1,0 +1,5 @@
+import { cookies } from "next/headers";import { redirect,notFound } from "next/navigation";
+import { staffFromTicket } from "../../../../../server/staff";import { visibleCase } from "../../../../../domain/applications/cases";
+import { meetingDetail } from "../../../../../domain/meetings/service";import { CaseContext } from "../../../../../components/case-workspace";
+import { MeetingWorkbench } from "../workbench";
+export default async function Page({params}:{params:Promise<{id:string;meetingId:string}>}){const actor=await staffFromTicket((await cookies()).get('staff')?.value);if(!actor)redirect('/');const p=await params,app=await visibleCase(actor.id,p.id);if(!app)notFound();let data;try{data=await meetingDetail(actor.id,p.id,p.meetingId);}catch{notFound();}return <main><CaseContext id={app.id} name={app.borrowers.display_name} state={app.state}/><a href={'/applications/'+p.id+'/meetings'}>All meetings</a><MeetingWorkbench applicationId={app.id} initial={JSON.parse(JSON.stringify(data))}/></main>;}

@@ -1,0 +1,3 @@
+export function indiaLocal(iso:string|Date){return new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Kolkata',year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',hourCycle:'h23'}).format(new Date(iso)).replace(' ','T');}
+export function indiaToIso(local:string){if(!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(local))throw new Error('Choose a valid date and time in India time.');const date=new Date(local+':00+05:30');if(!Number.isFinite(date.getTime())||indiaLocal(date)!==local)throw new Error('Choose a valid calendar date and time.');return date.toISOString();}
+export function meetingTime(iso:string){return new Date(iso).toLocaleString('en-IN',{timeZone:'Asia/Kolkata',dateStyle:'medium',timeStyle:'short'})+' IST';}

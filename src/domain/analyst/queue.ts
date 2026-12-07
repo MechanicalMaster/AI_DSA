@@ -10,6 +10,8 @@ export async function analystQueue(actorId:string) {
    (SELECT count(*)::int FROM credit_findings f WHERE f.application_id=a.id AND f.status<>'RESOLVED') AS findings
    FROM applications a JOIN borrowers b ON b.id=a.borrower_id WHERE a.tenant_id=$1 AND ($2='ADMIN' OR a.analyst_id=$3) ORDER BY a.updated_at DESC LIMIT 100`,[actor.tenant_id,actor.role,actor.id])).rows;
   const tasks=(await db.query(`SELECT t.id,t.application_id,t.kind,t.status,t.created_at,b.display_name FROM manual_tasks t JOIN applications a ON a.id=t.application_id JOIN borrowers b ON b.id=a.borrower_id WHERE a.tenant_id=$1 AND ($2='ADMIN' OR a.analyst_id=$3) AND t.status='OPEN' ORDER BY t.created_at`,[actor.tenant_id,actor.role,actor.id])).rows;
-  return {cases,tasks};
+  const appointments=(await db.query(`SELECT m.id,m.application_id,m.title,m.status,m.scheduled_start,b.display_name FROM merchant_meetings m JOIN applications a ON a.id=m.application_id JOIN borrowers b ON b.id=a.borrower_id WHERE a.tenant_id=$1 AND ($2='ADMIN' OR a.analyst_id=$3) AND m.status IN ('SCHEDULED','IN_PROGRESS') ORDER BY m.scheduled_start LIMIT 100`,[actor.tenant_id,actor.role,actor.id])).rows;
+  const followups=(await db.query(`SELECT f.id,f.meeting_id,f.application_id,f.title,f.due_at,b.display_name FROM meeting_followups f JOIN applications a ON a.id=f.application_id JOIN borrowers b ON b.id=a.borrower_id WHERE a.tenant_id=$1 AND ($2='ADMIN' OR a.analyst_id=$3) AND f.status='OPEN' ORDER BY f.due_at LIMIT 100`,[actor.tenant_id,actor.role,actor.id])).rows;
+  return {cases,tasks,appointments,followups};
  });
 }

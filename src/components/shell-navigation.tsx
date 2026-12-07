@@ -96,6 +96,7 @@ export function Breadcrumbs() {
           <span aria-current="page">
             {parts[2]
               ? ({
+                  meetings: "Meetings",
                   financials: "Financials",
                   credit: "Credit review",
                   policy: "Lender matching",
@@ -138,6 +139,7 @@ export function CaseNavigation({ id }: { id: string }) {
         Documents
       </a>
       {[
+        ["meetings", "Meetings"],
         ["financials", "Financials"],
         ["credit", "Credit review"],
         ["policy", "Lender matching"],

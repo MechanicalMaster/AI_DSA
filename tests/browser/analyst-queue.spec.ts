@@ -26,10 +26,12 @@ test("Analyst queue and retries surface safe validation failures without persist
   await retryExtractionCommand(analyst.id,c.id,input);await retryExtractionCommand(analyst.id,c.id,input);expect((await processing(analyst.id,c.id)).documents[0].job_status).toBe("PENDING");
   await processExtractionJob(await claimExtractionJob(queue),async()=>({raw,providerId:null}));
   await page.goto("/");await page.getByLabel("Account").selectOption("demo-analyst");await page.getByLabel("Password").fill(process.env.ANALYST_PASSWORD!);await page.getByRole("button",{name:"Sign in",exact:true}).click();await expect(page.getByText("Signed in as Analyst.",{exact:true})).toBeVisible();
-  await page.goto("/analyst");await expect(page.getByRole("heading",{name:"Analyst work queue"})).toBeVisible();
+  await expect(page).toHaveURL(/\/analyst$/);await expect(page.getByRole("heading",{name:"Analyst work queue"})).toBeVisible();
   await page.goto("/applications/"+c.id);await expect(page.getByText("ENTITY_MISMATCH:",{exact:false})).toBeVisible();await expect(page.getByText("Resolve document processing blockers",{exact:true})).toBeVisible();
   await page.getByRole("button",{name:"Retry extraction",exact:true}).click();await expect(page.getByRole("status").filter({hasText:"Extraction queued"})).toBeVisible();
   await expect(page.getByText("Queued",{exact:true})).toBeVisible();
-  await processExtractionJob(await claimExtractionJob(queue),async()=>({raw,providerId:null}));
+  await processExtractionJob(await claimExtractionJob(queue),async()=>({raw:await fixtureOutput("fixtures/shree-electricals/financials.pdf"),providerId:null}));
+  await expect(page.getByText("No extracted facts yet.",{exact:true})).toHaveCount(0);
+  expect(await db.facts.count({where:{application_id:c.id,origin:"EXTRACTED"}})).toBeGreaterThan(0);
  }finally{await queue.end();}
 });

@@ -1,11 +1,13 @@
 "use client";
-import { useCallback,useEffect,useState } from "react";
+import { useCallback,useEffect,useState,useRef } from "react";
+import { useRouter } from "next/navigation";
 import { Button } from "./ui/button";
 import { StatusBadge } from "./case-workspace";
 type Doc={id:string;type:string;status:string;extraction_status:string;version:number;issue:string|null;job_status?:string;run_at?:string;duration_ms?:number;issue_code?:string;issue_message?:string;reviewed?:boolean;run_status?:string};
 export function DocumentProcessing({applicationId,version,initial}:{applicationId:string;version:number;initial:Doc[]}) {
+ const router=useRouter(),previous=useRef(initial);
  const [data,setData]=useState({version,documents:initial}),[message,setMessage]=useState(""),[busy,setBusy]=useState<string|null>(null);
- const refresh=useCallback(async()=>{try{const r=await fetch("/api/applications/"+applicationId+"/processing",{cache:"no-store"});const b=await r.json();if(!r.ok)throw Error(b.error?.message??"Unable to read document progress.");setData(b.data);}catch(e){setMessage(e instanceof Error?e.message:"Unable to refresh.");}},[applicationId]);
+ const refresh=useCallback(async()=>{try{const r=await fetch("/api/applications/"+applicationId+"/processing",{cache:"no-store"});const b=await r.json();if(!r.ok)throw Error(b.error?.message??"Unable to read document progress.");const finished=b.data.documents.some((next:Doc)=>{const before=previous.current.find(d=>d.id===next.id);return next.extraction_status==='PARSED'&&before?.extraction_status!=='PARSED'||before?.extraction_status==='PENDING'&&next.extraction_status==='MANUAL_REVIEW'||before?.status==='QUARANTINED'&&next.status==='MANUAL_REVIEW';});previous.current=b.data.documents;setData(b.data);if(finished)router.refresh();}catch(e){setMessage(e instanceof Error?e.message:"Unable to refresh.");}},[applicationId,router]);
  useEffect(()=>{void refresh();},[refresh,version]);
  const pending=data.documents.some(d=>d.status==="QUARANTINED"||["PENDING","RUNNING"].includes(d.job_status??""));
  useEffect(()=>{if(!pending)return;const timer=setInterval(()=>void refresh(),3000);return()=>clearInterval(timer);},[pending,refresh]);

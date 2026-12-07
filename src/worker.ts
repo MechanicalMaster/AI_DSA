@@ -1,3 +1,4 @@
+import { pollMeetingControllers,stopMeetingControllers } from "./domain/meetings/controller";
 import {
   pollVoiceControllers,
   stopVoiceControllers,
@@ -31,6 +32,7 @@ const voiceTick = () => {
   if (voicePolling) return;
   voicePolling = true;
   void pollVoiceControllers()
+    .then(()=>pollMeetingControllers())
     .catch(() =>
       console.error("Voice controller unavailable; inspect session state."),
     )
@@ -53,7 +55,7 @@ heartbeat();
 const deploymentHeartbeat = setInterval(heartbeat, 5000);
 try {
   do {
-    if (process.argv.includes("--once")) await pollVoiceControllers();
+    if (process.argv.includes("--once")) { await pollVoiceControllers(); await pollMeetingControllers(); }
     const job = await claimDocumentJob(db);
     if (job) await processDocumentJob(job);
     if (!job) {
@@ -83,5 +85,6 @@ try {
   clearInterval(deploymentHeartbeat);
   clearInterval(voiceTimer);
   stopVoiceControllers();
+  stopMeetingControllers();
   await db.end();
 }

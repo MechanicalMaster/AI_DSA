@@ -1,0 +1,12 @@
+import { definitions,type Field } from "../onboarding/definitions";
+export type Suggestion={id:string;question:string;hindi:string;reason:string;field?:Field};
+const hindi:Record<Field,string>={constitution:"आपके व्यवसाय का कानूनी स्वरूप क्या है?",vintage_years:"आपका व्यवसाय कितने पूरे वर्षों से चल रहा है?",category:"आपका व्यवसाय क्या बेचता है या क्या सेवा देता है?",funding_purpose:"आपको धन किस काम के लिए चाहिए?",requested_amount:"आपको कितने रुपये की फंडिंग चाहिए?",cc_limit:"आपकी स्वीकृत कैश क्रेडिट सीमा कितने रुपये है?",cc_outstanding:"आपकी कैश क्रेडिट सीमा में अभी कितने रुपये बकाया हैं?",gstin:"कृपया पंजीकरण रिकॉर्ड से अपने व्यवसाय का जी एस टी आई एन बताएं।"};
+export function suggestedQuestions(input:{missing:Field[];blocked:number;identityIssue:boolean;finding:boolean;asked:string[]}) {
+ const result:Suggestion[]=[];
+ if(input.identityIssue)result.push({id:"identity",question:"Please confirm the registered business name, trade name and GSTIN from your registration record. Which business do the uploaded documents belong to?",hindi:"कृपया पंजीकरण रिकॉर्ड से व्यवसाय का नाम और जी एस टी आई एन बताएं। अपलोड किए गए दस्तावेज किस व्यवसाय के हैं?",reason:"A document identity check needs attention."});
+ if(input.blocked)result.push({id:"documents",question:"Can you provide complete, searchable financial statements, bank statements and the GST report for this business?",hindi:"क्या आप इस व्यवसाय के पूरे वित्तीय विवरण, बैंक स्टेटमेंट और जी एस टी रिपोर्ट दे सकते हैं?",reason:"Uploaded documents have unresolved processing issues."});
+ for(const field of input.missing)result.push({id:"field/"+field,question:definitions[field].question,hindi:hindi[field],reason:"This business detail has not been independently confirmed.",field});
+ if(input.finding)result.push({id:"gst-reconciliation",question:"What explains the GST sales versus accounting revenue difference? Please provide a source-backed reconciliation for analyst review.",hindi:"जी एस टी बिक्री और लेखांकन राजस्व के अंतर का क्या कारण है? कृपया प्रमाण सहित मिलान विवरण दें।",reason:"An unresolved credit finding requires supporting evidence."});
+ result.push({id:"repayment",question:"How will the requested funding be used and repaid, and what business risks or upcoming payments should we review?",hindi:"मांगी गई फंडिंग का उपयोग और भुगतान कैसे होगा? किन व्यावसायिक जोखिमों या आने वाले भुगतानों की समीक्षा करनी चाहिए?",reason:"Document the merchant's explanation; this is not a credit decision."});
+ return result.filter(q=>!input.asked.includes(q.id));
+}

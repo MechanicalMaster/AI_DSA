@@ -1,0 +1,8 @@
+"use client";
+import { indiaLocal,indiaToIso } from "../../../../domain/meetings/time";
+import type { Meeting } from "./types";
+export function scheduleBody(form:HTMLFormElement){const data=new FormData(form);return {title:String(data.get('title')),purpose:String(data.get('purpose')),location:String(data.get('location')),start:indiaToIso(String(data.get('start'))),end:indiaToIso(String(data.get('end'))),merchantConfirmed:data.get('merchantConfirmed')==='on'};}
+export function ScheduleFields({meeting}:{meeting?:Meeting}){
+ const start=meeting?.scheduled_start??new Date(Date.now()+10*60000).toISOString(),end=meeting?.scheduled_end??new Date(Date.now()+70*60000).toISOString();
+ return <><label>Meeting title<input name="title" required minLength={3} maxLength={160} defaultValue={meeting?.title??'Merchant business review'}/></label><label>Purpose<textarea name="purpose" required minLength={10} maxLength={2000} rows={3} defaultValue={meeting?.purpose??''}/></label><div className="meeting-form-grid"><label>Start — India time<input type="datetime-local" name="start" required defaultValue={indiaLocal(start)}/></label><label>End — India time<input type="datetime-local" name="end" required defaultValue={indiaLocal(end)}/></label></div><label>Location or meeting link<input name="location" maxLength={500} defaultValue={meeting?.location??''}/></label><label className="check-label"><input type="checkbox" name="merchantConfirmed" defaultChecked={meeting?.merchant_confirmed??false}/>The merchant has agreed to this meeting time.</label><p className="field-hint">Saved in Asia/Kolkata time. This records an internal appointment; no calendar invitation or email is sent.</p></>;
+}

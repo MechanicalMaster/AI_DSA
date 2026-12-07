@@ -8,8 +8,8 @@ import { staffFromTicket, staffTicket, verifyPassword } from "../server/staff";
 async function signIn(form: FormData) {
   "use server";
   const subject = String(form.get("subject"));
-  if (!(await verifyPassword(subject, String(form.get("password")))))
-    redirect("/?error=credentials");
+  const actor=await verifyPassword(subject, String(form.get("password")));
+  if (!actor) redirect("/?error=credentials");
   (await cookies()).set("staff", staffTicket(subject), {
     httpOnly: true,
     sameSite: "strict",
@@ -17,7 +17,7 @@ async function signIn(form: FormData) {
     maxAge: 1800,
     secure: process.env.APP_BASE_URL?.startsWith("https://"),
   });
-  redirect("/");
+  redirect(actor.role==="ANALYST"?"/analyst":"/");
 }
 
 async function signOut() {
