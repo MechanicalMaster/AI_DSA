@@ -70,7 +70,7 @@ test("browser upload stays quarantined and unauthorized views fail", async ({pag
   await page.goto("/");
   await page.getByLabel("Password").fill(process.env.ADMIN_PASSWORD!);
   await page.getByRole("button",{name:"Sign in"}).click();
-  await page.getByRole("link",{name:"View applications"}).click();
+  await expect(page).toHaveURL(/\/applications$/);
   await page.getByLabel("Business name").fill("Browser upload");
   await page.getByRole("button",{name:"Create case",exact:true}).click();
   await expect(page.getByRole("heading",{level:1})).toHaveText("Browser upload");
@@ -95,4 +95,21 @@ test("browser upload stays quarantined and unauthorized views fail", async ({pag
   await page.getByRole("button",{name:"Sign in"}).click();
   await expect(page.getByText("Signed in as Analyst.")).toBeVisible();
   expect(await page.evaluate(async id => (await fetch("/api/documents/"+id+"/view")).status,clean.id)).toBe(404);
+});
+
+test("assigned analyst replaces a wrong PDF with a scanned-again version while duplicate and stale replacements are explicit",async({page})=>{
+ test.setTimeout(60000);
+ const db=database(),admin=await db.user.findUniqueOrThrow({where:{authSubject:'demo-admin'}}),analyst=await db.user.findUniqueOrThrow({where:{authSubject:'demo-analyst'}}),id=await createCase(admin.id,{requestId:randomUUID(),name:'Shree Electricals'}),q=await jobConnection();
+ try{
+ await q.query('UPDATE applications SET analyst_id=$2 WHERE id=$1',[id,analyst.id]);
+ const original=await uploadPdf(admin.id,id,new File([await readFile('fixtures/shree-electricals/gst-summary.pdf')],'wrong.pdf',{type:'application/pdf'}),randomUUID());
+ await page.goto('/');await page.getByLabel('Account').selectOption('demo-analyst');await page.getByLabel('Password').fill(process.env.ANALYST_PASSWORD!);await page.getByRole('button',{name:'Sign in',exact:true}).click();await expect(page).toHaveURL(/\/analyst$/);await page.goto('/applications/'+id);
+ const card=page.locator('.processing-card').filter({hasText:original.id});await card.getByText('Replace this document',{exact:true}).click();const file=card.getByLabel('Replacement PDF for '+original.id);
+ await file.setInputFiles('fixtures/shree-electricals/gst-summary.pdf');await card.getByRole('button',{name:'Replace PDF',exact:true}).click();await expect(card.getByRole('status')).toContainText('same PDF');expect(await db.documents.count({where:{application_id:id}})).toBe(1);
+ await file.setInputFiles('fixtures/shree-electricals/financials.pdf');await card.getByRole('button',{name:'Replace PDF',exact:true}).click();await expect.poll(()=>db.documents.count({where:{application_id:id}})).toBe(2);
+ const replacement=await db.documents.findFirstOrThrow({where:{replaces_id:original.id}});expect(replacement.version).toBe(2);expect(replacement.status).toBe('QUARANTINED');expect(await db.documents.count({where:{id:original.id}})).toBe(1);
+ await expect(page.locator('.processing-card').filter({hasText:replacement.id})).toBeVisible();await expect(page.locator('.processing-card').filter({hasText:original.id})).toHaveCount(0);
+ const otherFile=new File([await readFile('fixtures/shree-electricals/bank-statement.pdf')],'bank.pdf',{type:'application/pdf'});await expect(uploadPdf(analyst.id,id,otherFile,randomUUID(),original.id)).rejects.toMatchObject({status:409});
+ const foreign=await createCase(admin.id,{requestId:randomUUID(),name:'Different case'});await expect(uploadPdf(analyst.id,foreign,otherFile,randomUUID(),original.id)).rejects.toMatchObject({status:404});
+ }finally{await q.end();}
 });

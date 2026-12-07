@@ -1,10 +1,11 @@
 "use client";
 import { useCallback,useEffect,useState,useRef } from "react";
 import { useRouter } from "next/navigation";
+import { Upload } from "../app/applications/[id]/upload";
 import { Button } from "./ui/button";
 import { StatusBadge } from "./case-workspace";
 type Doc={id:string;type:string;status:string;extraction_status:string;version:number;issue:string|null;job_status?:string;run_at?:string;duration_ms?:number;issue_code?:string;issue_message?:string;reviewed?:boolean;run_status?:string};
-export function DocumentProcessing({applicationId,version,initial}:{applicationId:string;version:number;initial:Doc[]}) {
+export function DocumentProcessing({applicationId,version,initial,canReplace=false}:{applicationId:string;version:number;initial:Doc[];canReplace?:boolean}) {
  const router=useRouter(),previous=useRef(initial);
  const [data,setData]=useState({version,documents:initial}),[message,setMessage]=useState(""),[busy,setBusy]=useState<string|null>(null);
  const refresh=useCallback(async()=>{try{const r=await fetch("/api/applications/"+applicationId+"/processing",{cache:"no-store"});const b=await r.json();if(!r.ok)throw Error(b.error?.message??"Unable to read document progress.");const finished=b.data.documents.some((next:Doc)=>{const before=previous.current.find(d=>d.id===next.id);return next.extraction_status==='PARSED'&&before?.extraction_status!=='PARSED'||before?.extraction_status==='PENDING'&&next.extraction_status==='MANUAL_REVIEW'||before?.status==='QUARANTINED'&&next.status==='MANUAL_REVIEW';});previous.current=b.data.documents;setData(b.data);if(finished)router.refresh();}catch(e){setMessage(e instanceof Error?e.message:"Unable to refresh.");}},[applicationId,router]);
@@ -21,6 +22,7 @@ export function DocumentProcessing({applicationId,version,initial}:{applicationI
    {d.run_at&&<p className="field-hint">Last model attempt: {new Date(d.run_at).toLocaleString("en-IN",{timeZone:"Asia/Kolkata"})} IST · {d.run_status}{d.duration_ms?" · "+(d.duration_ms/1000).toFixed(1)+"s":""}{!d.issue_code&&d.run_status!=="SUCCEEDED"?" · Detailed reason was not retained by the older worker.":""}</p>}
    {d.status==="READY"&&<a href={"/api/documents/"+d.id+"/view"}>Download scanned PDF</a>}
    {d.status==="READY"&&d.extraction_status==="MANUAL_REVIEW"&&<p><Button disabled={busy===d.id} onClick={()=>void retry(d.id)}>{busy===d.id?"Queuing…":"Retry extraction"}</Button></p>}
+   {canReplace&&<details><summary>Replace this document</summary><p>Choose the corrected PDF for this business. The original stays in history; the replacement must pass scanning and extraction again.</p><Upload applicationId={applicationId} replacesId={d.id} label={"Replacement PDF for "+d.id}/></details>}
   </article>)}
  </div>;
 }

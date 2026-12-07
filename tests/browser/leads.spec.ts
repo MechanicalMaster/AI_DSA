@@ -12,8 +12,8 @@ test("A01 preview/commit twice, database dedupe, validation and protected lead d
  const bytes=await readFile("fixtures/shree-electricals/leads.xlsx");const file=()=>new File([bytes],"leads.xlsx",{type:"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"});
  try {
   expect((await request.post("/api/leads/import/commit",{data:{}})).status()).toBe(401);
-  await page.goto("/");await page.getByLabel("Password").fill(process.env.ADMIN_PASSWORD!);await page.getByRole("button",{name:"Sign in"}).click();await expect(page.getByText("Signed in as Admin.")).toBeVisible();
-  await page.getByRole("link",{name:"Import and review leads"}).click();await page.getByLabel("Lead workbook").setInputFiles("fixtures/shree-electricals/leads.xlsx");await page.getByRole("button",{name:"Preview import"}).click();
+  await page.goto("/");await page.getByLabel("Password").fill(process.env.ADMIN_PASSWORD!);await page.getByRole("button",{name:"Sign in"}).click();await expect(page).toHaveURL(/\/applications$/);
+  await page.getByRole("link",{name:"Leads",exact:true}).click();await page.getByLabel("Lead workbook").setInputFiles("fixtures/shree-electricals/leads.xlsx");await page.getByRole("button",{name:"Preview import"}).click();
   await expect(page.getByRole("status")).toContainText("5 new valid rows");expect(await db.leads.count({where:{tenant_id:admin.tenantId}})).toBe(0);
   await page.getByRole("button",{name:"Commit valid rows"}).click();await expect(page.getByRole("status")).toContainText("Imported 5; skipped 0; invalid 0.");
   expect(await db.leads.count({where:{tenant_id:admin.tenantId}})).toBe(5);expect(await db.leads.count({where:{tenant_id:admin.tenantId,phone:null}})).toBe(5);

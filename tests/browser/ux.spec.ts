@@ -43,9 +43,7 @@ async function signIn(page: Page, role: "ADMIN" | "ANALYST" = "ADMIN") {
         : process.env.ANALYST_PASSWORD!,
     );
   await page.getByRole("button", { name: "Sign in", exact: true }).click();
-  await expect(
-    page.getByText(`Signed in as ${role === "ADMIN" ? "Admin" : "Analyst"}.`),
-  ).toBeVisible();
+  await expect(page).toHaveURL(role === "ADMIN" ? /\/applications$/ : /\/analyst$/);
 }
 test.afterAll(async () => {
   await database().$disconnect();

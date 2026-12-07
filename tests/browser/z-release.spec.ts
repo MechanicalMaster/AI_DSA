@@ -89,7 +89,7 @@ test("fresh web-demo lead to approved CAM replay submission keeps one case witho
     await page.goto("/");
     await page.getByLabel("Password").fill(process.env.ADMIN_PASSWORD!);
     await page.getByRole("button", { name: "Sign in", exact: true }).click();
-    await expect(page.getByText("Signed in as Admin.")).toBeVisible();
+    await expect(page).toHaveURL(/\/applications$/);
     await page.goto("/leads");
     await page.getByLabel("Lead workbook").setInputFiles({
       name: "fresh-lead.xlsx",

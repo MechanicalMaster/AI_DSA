@@ -20,11 +20,15 @@ test("browser can enter the admin area with its own credentials", async ({ page 
   await expect(page.getByRole("main").getByRole("alert")).toContainText("Sign-in failed");
   await page.getByLabel("Password").fill(config.ADMIN_PASSWORD);
   await page.getByRole("button", { name: "Sign in" }).click();
-  await expect(page.getByText("Signed in as Admin.")).toBeVisible();
+  await expect(page).toHaveURL(/\/applications$/);
   await page.reload();
-  await expect(page.getByText("Signed in as Admin.")).toBeVisible();
+  await expect(page).toHaveURL(/\/applications$/);
   expect(await page.evaluate(async () => (await fetch("/api/staff/admin")).status)).toBe(200);
   expect(await page.evaluate(async () => (await fetch("/api/staff/analyst")).status)).toBe(403);
+  await page.getByRole("link",{name:"Account",exact:true}).click();
+  await expect(page.getByRole("heading",{name:"Staff access confirmed"})).toBeVisible();
+  await expect(page.getByRole("region",{name:"Upload diagnostics"})).toHaveCount(0);
+  await expect(page.getByText("BY PREDIXION AI",{exact:true})).toHaveCount(0);
   await page.getByRole("button", { name: "Sign out" }).click();
   await expect(page.getByRole("heading", { name: "Staff sign-in" })).toBeVisible();
   await page.close();

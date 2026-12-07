@@ -46,7 +46,7 @@ test("A13 persists five source-backed policy rules, unknowns and hard-failure HO
     await expect(queue.query("UPDATE evaluations SET decision='FAIL' WHERE id=$1",[passed.id])).rejects.toThrow("Immutable history");
     await page.goto("/");await page.getByLabel("Password").fill(process.env.ADMIN_PASSWORD!);
     await page.getByRole("button",{name:"Sign in"}).click();
-    await expect(page.getByText("Signed in as Admin.")).toBeVisible();
+    await expect(page).toHaveURL(/\/applications$/);
     await page.goto("/applications/"+id+"/policy");
     await expect(page.getByRole("heading",{name:"All five hard rules pass"})).toBeVisible();
     await expect(page.getByRole("row")).toHaveCount(6);

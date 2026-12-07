@@ -26,7 +26,7 @@ export async function readyCreditCase(page:Page) {
   for(let job=await claimExtractionJob(queue);job;job=await claimExtractionJob(queue))await processExtractionJob(job,async()=>({raw:null,providerId:null}));
   await drain();
   await page.goto("/");await page.getByLabel("Password").fill(process.env.ADMIN_PASSWORD!);
-  await page.getByRole("button",{name:"Sign in"}).click();await expect(page.getByText("Signed in as Admin.")).toBeVisible();
+  await page.getByRole("button",{name:"Sign in"}).click();await expect(page).toHaveURL(/\/applications$/);
   await page.goto("/applications/"+id);await page.getByRole("button",{name:"Assign analyst",exact:true}).click();
   await expect.poll(async()=>(await state()).analyst_id).toBe(analyst.id);
   await page.goto("/");await page.getByRole("button",{name:"Sign out"}).click();

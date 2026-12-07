@@ -330,7 +330,7 @@ export default async function CaseDetail({
                 <FileText size={22} aria-hidden="true" />
                 <div>
                   <h3>Upload a source document</h3>
-                  <p>Private PDF upload · scanning before access</p>
+                  <p>Add a different PDF here. To correct an existing upload, use Replace this document on its card below.</p>
                 </div>
                 <Upload applicationId={app.id} />
               </div>
@@ -338,7 +338,7 @@ export default async function CaseDetail({
                 <a href={"/applications/" + app.id}>Refresh document status</a>
               </p>
               <BankMonthlySummary summaries={bankSummaries} sources />
-              <DocumentProcessing applicationId={app.id} version={app.version} initial={currentDocuments.map(d=>({id:d.id,type:d.type,status:d.status,extraction_status:d.extraction_status,version:d.version,issue:d.issue}))}/>
+              <DocumentProcessing canReplace={["DRAFT","ONBOARDING","COLLECTING","ASSESSING","CREDIT_REVIEW","CREDIT_APPROVED","CAM_DRAFT","CAM_APPROVED","SUBMITTED"].includes(app.state)} applicationId={app.id} version={app.version} initial={currentDocuments.map(d=>({id:d.id,type:d.type,status:d.status,extraction_status:d.extraction_status,version:d.version,issue:d.issue}))}/>
               {currentDocuments.filter(d=>d.status==="MANUAL_REVIEW"&&/Inspection unavailable|Scan attempts exhausted/i.test(d.issue??"")).map(d=><form key={d.id} action={retryDocumentInspection}>
                 <input type="hidden" name="applicationId" value={app.id}/><input type="hidden" name="documentId" value={d.id}/><input type="hidden" name="expectedVersion" value={app.version}/><input type="hidden" name="requestId" value={crypto.randomUUID()}/><button>Retry security checks</button>
               </form>)}

@@ -16,7 +16,7 @@ test("A06/A18 invitation email, OTP, persistent resume, role/case isolation and 
  const id=await createCase(admin.id,{name:"Shree Electricals",requestId:randomUUID()}),other=await createCase(admin.id,{name:"Other private borrower",requestId:randomUUID()});
  const context=await browser.newContext(),borrower=await context.newPage();
  try {
-  await page.goto("/");await page.getByLabel("Password").fill(process.env.ADMIN_PASSWORD!);await page.getByRole("button",{name:"Sign in"}).click();await expect(page.getByText("Signed in as Admin.")).toBeVisible();
+  await page.goto("/");await page.getByLabel("Password").fill(process.env.ADMIN_PASSWORD!);await page.getByRole("button",{name:"Sign in"}).click();await expect(page).toHaveURL(/\/applications$/);
   await page.goto("/applications/"+id+"/invitation");
   await page.getByLabel("Confirmed borrower email").fill("borrower@example.test");
   await page.getByLabel("I confirmed this email",{exact:false}).check();await page.getByLabel("The test participant explicitly permitted",{exact:false}).check();

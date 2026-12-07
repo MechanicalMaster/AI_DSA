@@ -78,7 +78,7 @@ test("three real PDFs produce replay-labelled evidence and separately selected f
     await page.goto("/");
     await page.getByLabel("Password").fill(process.env.ADMIN_PASSWORD!);
     await page.getByRole("button",{name:"Sign in"}).click();
-    await expect(page.getByText("Signed in as Admin.")).toBeVisible();
+    await expect(page).toHaveURL(/\/applications$/);
     await page.goto("/applications/"+app);
     await page.getByRole("button",{name:"Assign analyst",exact:true}).click();
     await page.goto("/");

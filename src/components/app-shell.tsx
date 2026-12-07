@@ -18,7 +18,7 @@ export async function AppShell({ children }: { children: ReactNode }) {
           <span className="brand-mark">
             <Layers3 size={20} aria-hidden="true" />
           </span>
-          CreditOS<span className="brand-sub">BY PREDIXION AI</span>
+          CreditOS
         </a>
         <div className="workspace-label">Credit operations</div>
         <ShellNavigation admin={staff.role === "ADMIN"} />

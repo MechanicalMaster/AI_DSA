@@ -126,7 +126,7 @@ test("web voice: separate consents, replay dedupe, one application/invite, and r
   await page.goto("/");
   await page.getByLabel("Password").fill(process.env.ADMIN_PASSWORD!);
   await page.getByRole("button", { name: "Sign in", exact: true }).click();
-  await expect(page.getByText("Signed in as Admin.")).toBeVisible();
+  await expect(page).toHaveURL(/\/applications$/);
   await page.goto("/leads/" + lead.id);
   await expect(
     page.getByRole("link", { name: "Open linked application" }),
@@ -222,7 +222,7 @@ test("web voice UI replay has real consent actions and opt-out cancels a queued 
   await page.goto("/");
   await page.getByLabel("Password").fill(process.env.ADMIN_PASSWORD!);
   await page.getByRole("button", { name: "Sign in", exact: true }).click();
-  await expect(page.getByText("Signed in as Admin.")).toBeVisible();
+  await expect(page).toHaveURL(/\/applications$/);
   await page.goto("/leads/" + lead.id);
   await page
     .getByLabel("Prior contact permission source")

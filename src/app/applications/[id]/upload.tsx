@@ -5,7 +5,7 @@ import { UploadCloud } from "lucide-react";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 
-export function Upload({ applicationId,declaredType,replacesId }: { applicationId: string;declaredType?:string;replacesId?:string }) {
+export function Upload({ applicationId,declaredType,replacesId,label }: { applicationId: string;declaredType?:string;replacesId?:string;label?:string }) {
   const [message, setMessage] = useState("");
   const [busy, setBusy] = useState(false);
   const router = useRouter();
@@ -43,7 +43,7 @@ export function Upload({ applicationId,declaredType,replacesId }: { applicationI
       {declaredType&&<input type="hidden" name="documentType" value={declaredType}/>}
       {replacesId&&<input type="hidden" name="replaces_id" value={replacesId}/>}
       <label>
-        {declaredType?declaredType+" PDF":"PDF document"}{" "}
+        {label??(declaredType?declaredType+" PDF":"PDF document")}{" "}
         <input
           name="file"
           type="file"

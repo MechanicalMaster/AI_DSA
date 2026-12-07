@@ -9,7 +9,7 @@ test("manual case persists, renders PDF and denies unassigned analyst", async ({
   await page.goto("/");
   await page.getByLabel("Password").fill(process.env.ADMIN_PASSWORD!);
   await page.getByRole("button", { name: "Sign in" }).click();
-  await page.getByRole("link", { name: "View applications" }).click();
+  await expect(page).toHaveURL(/\/applications$/);
   await page.getByLabel("Business name").fill("Synthetic <script> business & sons");
   await page.getByRole("button", { name: "Create case", exact: true }).click();
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Synthetic <script> business & sons");
