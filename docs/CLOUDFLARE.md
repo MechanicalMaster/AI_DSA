@@ -6,7 +6,7 @@ Public origin: **https://predixiondemo.ronaksethiya.com**. Named tunnel `predixi
 
 The connector runs as the user login service `local.creditos.named-tunnel`, configured in `~/Library/LaunchAgents/local.creditos.named-tunnel.plist`, with automatic restart. Its token is stored privately outside the repository in `~/.cloudflared/predixion-token`; never commit or paste it. Logs are `/tmp/creditos-named-tunnel.log` and `/tmp/creditos-named-tunnel.err`. This starts the connector at login; the app, worker, Docker/Postgres and internet must also be available. A stable hostname does not provide independent hosting or availability while the Mac sleeps.
 
-The private `.env` now uses `APP_BASE_URL=https://predixiondemo.ronaksethiya.com`. After editing credentials or provider settings, restart both app and worker. Staff passwords must each be at least 32 characters and must differ. Invalid settings block startup; complete a public health/sign-in/upload smoke after correcting them rather than assuming DNS connectivity means the application is healthy.
+The private `.env` now uses `APP_BASE_URL=https://predixiondemo.ronaksethiya.com`. After editing credentials or provider settings, restart both app and worker. Staff passwords are compared exactly to their corresponding `.env` values, with no length or uniqueness policy. Session/OTP signing secrets retain their cryptographic requirements. Invalid infrastructure settings block startup; complete a public health/sign-in/upload smoke after correcting them rather than assuming DNS connectivity means the application is healthy.
 
 ```sh
 launchctl print "gui/$(id -u)/local.creditos.named-tunnel"
@@ -71,3 +71,7 @@ Read the new HTTPS URL, set `APP_BASE_URL` to it in `.env`, and restart web/work
 Public `/api/health` returned HTTP 200. A real browser staff sign-in succeeded through the tunnel, followed by authenticated synthetic XLSX lead preview returning HTTP 200 and a rendered preview table. Geist typography and the stylesheet loaded. Preview did not commit a lead import. This verifies public app access, not real email, audio or model extraction.
 
 This setup does not cancel any existing Railway resources. If resources were created there, stop/delete the unused services and review billing separately.
+
+## Lower-cost live OpenAI demo configuration
+
+The local demo uses `LLM_MODEL=gpt-4.1-mini` for document extraction and CAM narrative, `VOICE_REALTIME_MODEL=gpt-realtime-2.1-mini` for WebRTC voice, and `VOICE_MODE=live` / `MODE=live`. Both use the existing server-only `LLM_API_KEY`. See [document model](https://developers.openai.com/api/docs/models/gpt-4.1-mini) and [Realtime mini model](https://developers.openai.com/api/docs/models/gpt-realtime-2.1-mini). Model access/configuration is separate from measured extraction accuracy and a consented live conversation. Existing evidence/financial/approval and email allowlist guards remain enforced. Email requires its separate Resend credentials even though it shares global `MODE`.

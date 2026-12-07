@@ -11,11 +11,12 @@ test("seed and reset only target the dedicated loopback database", () => {
   }
 });
 
-test("replay accepts empty outbound configuration and rejects ambiguous credentials and live mode", () => {
+test("staff passwords have no length or uniqueness policy; live mode still needs model configuration", () => {
   const env = { APP_BASE_URL: "http://127.0.0.1:3000", DATABASE_URL: local,
     SESSION_SECRET: "s".repeat(32), OTP_SECRET: "o".repeat(32),
     ADMIN_PASSWORD: "a".repeat(32), ANALYST_PASSWORD: "b".repeat(32) };
   assert.equal(replayConfig(env).MODE, "replay");
   assert.throws(() => replayConfig({ ...env, MODE: "live" }));
-  assert.throws(() => replayConfig({ ...env, ADMIN_PASSWORD: env.ANALYST_PASSWORD }));
+  assert.equal(replayConfig({ ...env, ADMIN_PASSWORD: "demo", ANALYST_PASSWORD: "demo" }).ADMIN_PASSWORD, "demo");
+  assert.equal(replayConfig({ ...env, ADMIN_PASSWORD: " x " }).ADMIN_PASSWORD, " x ");
 });

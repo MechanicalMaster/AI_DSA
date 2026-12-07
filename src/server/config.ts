@@ -8,11 +8,9 @@ const schema = z.object({
   DATABASE_URL: z.url().regex(/^postgres(?:ql)?:\/\//),
   SESSION_SECRET: z.string().min(32),
   OTP_SECRET: z.string().min(32),
-  ADMIN_PASSWORD: z.string().min(32),
-  ANALYST_PASSWORD: z.string().min(32),
-}).refine(e => e.MODE !== "live" || Boolean(e.LLM_API_KEY && e.LLM_MODEL), { path: ["LLM_API_KEY"], message: "Live extraction requires key and model" }).refine(e => e.ADMIN_PASSWORD !== e.ANALYST_PASSWORD, {
-  path: ["ANALYST_PASSWORD"], message: "Use separate staff credentials",
-});
+  ADMIN_PASSWORD: z.string(),
+  ANALYST_PASSWORD: z.string(),
+}).refine(e => e.MODE !== "live" || Boolean(e.LLM_API_KEY && e.LLM_MODEL), { path: ["LLM_API_KEY"], message: "Live extraction requires key and model" });
 
 export function replayConfig(env: Record<string, string | undefined> = process.env) {
   const result = schema.safeParse(env);

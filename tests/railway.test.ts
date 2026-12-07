@@ -40,9 +40,10 @@ test("migration TLS translation never silently downgrades node-postgres verify-f
 });
 test("hosted replay boots without provider credentials but rejects unsafe origin, secrets and ephemeral storage", () => {
   assert.deepEqual(railwayConfig(env()), { port: 3000, bootstrap: false });
+  assert.doesNotThrow(() => railwayConfig({ ...env(), ADMIN_PASSWORD: "demo", ANALYST_PASSWORD: "demo" }));
   for (const patch of [
     { APP_BASE_URL: "http://localhost:3000" }, { APP_BASE_URL: "https://demo.example/borrower" },
-    { ADMIN_PASSWORD: "short" }, { ANALYST_PASSWORD: "c".repeat(64) },
+    { SESSION_SECRET: "short" }, { OTP_SECRET: "a".repeat(64) },
     { RAILWAY_VOLUME_MOUNT_PATH: "" }, { STORAGE_ROOT: "/app/public" },
     { DATABASE_URL: "https://example.test" }, { PORT: "0" }, { PORT: "3000;sh" },
     { DEMO_BOOTSTRAP: "yes" }, { MODE: "typo" }, { VOICE_MODE: "live" }, { MODE: "live" },

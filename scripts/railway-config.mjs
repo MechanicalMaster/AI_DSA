@@ -31,10 +31,12 @@ export function railwayConfig(env = process.env) {
   } else if (env.DATABASE_PROVIDER && env.DATABASE_PROVIDER !== "postgres") {
     throw new Error("DATABASE_PROVIDER must be supabase or postgres.");
   }
-  const secretNames = ["SESSION_SECRET", "OTP_SECRET", "ADMIN_PASSWORD", "ANALYST_PASSWORD"];
+  const secretNames = ["SESSION_SECRET", "OTP_SECRET"];
   const values = secretNames.map(name => env[name]);
   if (values.some(value => !value || value.length < 32) || new Set(values).size !== values.length)
-    throw new Error("Configure four separate secrets of at least 32 characters: " + secretNames.join(", "));
+    throw new Error("Configure separate signing secrets of at least 32 characters: " + secretNames.join(", "));
+  if (typeof env.ADMIN_PASSWORD !== "string" || typeof env.ANALYST_PASSWORD !== "string")
+    throw new Error("Set ADMIN_PASSWORD and ANALYST_PASSWORD in the environment.");
   if (!["replay", "live"].includes(env.MODE ?? "replay") ||
       !["replay", "live"].includes(env.VOICE_MODE ?? "replay"))
     throw new Error("MODE and VOICE_MODE must be replay or live.");

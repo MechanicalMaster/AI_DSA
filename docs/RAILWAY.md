@@ -42,7 +42,7 @@ Railway automatically detects the root Dockerfile. Configure the few service set
 | `VOICE_MODE` | `replay` |
 | `DEMO_BOOTSTRAP` | `1` for initial additive setup, then `0` |
 | `SESSION_SECRET`, `OTP_SECRET` | Two separate randomly generated values, at least 32 characters each |
-| `ADMIN_PASSWORD`, `ANALYST_PASSWORD` | Two further distinct strong passwords, each at least 32 characters |
+| `ADMIN_PASSWORD`, `ANALYST_PASSWORD` | Staff passwords matched exactly to environment values; no length or uniqueness policy |
 | `TEST_EMAIL_ALLOWLIST` | Exact comma-separated consenting demo inboxes; no wildcards. Required before creating invitations/submissions even in replay |
 | `TRUST_PROXY` | `0`; conservative shared client-IP throttling until a trusted replacing proxy is established |
 
