@@ -235,6 +235,8 @@ model document_pages {
 }
 
 model model_runs {
+  issue_code String?
+  issue_message String?
   id             String       @id @db.Uuid
   case_id        String       @db.Uuid
   document_id    String?      @db.Uuid

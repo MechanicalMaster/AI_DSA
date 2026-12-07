@@ -1,3 +1,4 @@
+import { extractionDiagnostic } from "../domain/documents/extraction-diagnostic";
 import { financialColumnSource } from "../domain/financials/columns";
 import { deriveFinancialFields } from "../domain/financials/derive";
 import { aggregateBankStatement } from "../domain/banking/aggregate";
@@ -61,8 +62,9 @@ export async function processExtractionJob(job: {id:string;lease_token:string;pa
         if(extraction.docType==="FINANCIALS")deriveFinancialFields(extraction.fields);
         break;
       } catch (error) {
-        await db.query("UPDATE model_runs SET status=$1,duration_ms=$2 WHERE id=$3",
-          [error instanceof ExtractionUnavailable ? "ERROR":"INVALID",Date.now()-started,runId]);
+        const diagnostic=extractionDiagnostic(error);
+        await db.query("UPDATE model_runs SET status=$1,duration_ms=$2,issue_code=$4,issue_message=$5 WHERE id=$3",
+          [error instanceof ExtractionUnavailable ? "ERROR":"INVALID",Date.now()-started,runId,diagnostic.code,diagnostic.message]);
         if (error instanceof ExtractionUnavailable || attempt===1) throw error;
       }
     }
@@ -123,13 +125,14 @@ export async function processExtractionJob(job: {id:string;lease_token:string;pa
     await db.query("UPDATE model_runs SET status='SUCCEEDED' WHERE id=$1",[runId]);
     await db.query("UPDATE jobs SET status='SUCCEEDED',lease_token=NULL,lease_until=NULL WHERE id=$1",[job.id]);
     await db.query("COMMIT");
-  } catch {
+  } catch (error) {
+    const diagnostic=extractionDiagnostic(error);
     await db.query("ROLLBACK");
     if (runId) await db.query("UPDATE model_runs SET status='ERROR' WHERE id=$1 AND status='RUNNING'",[runId]);
     await db.query(`WITH failed AS (
-      UPDATE jobs SET status='MANUAL_REVIEW',last_error='Extraction unavailable or invalid. Check configuration and source evidence.',
+      UPDATE jobs SET status='MANUAL_REVIEW',last_error=$4,updated_at=now(),
       lease_token=NULL,lease_until=NULL WHERE id=$1 AND lease_token=$2 AND status='RUNNING' AND lease_until>now() RETURNING id
-    ) UPDATE documents SET extraction_status='MANUAL_REVIEW',issue='Extraction needs review. Check source evidence, model configuration and the independently confirmed borrower GSTIN for GST reports.'
-      WHERE id=$3 AND extraction_status<>'PARSED' AND EXISTS(SELECT 1 FROM failed)`,[job.id,job.lease_token,documentId??null]);
+    ) UPDATE documents SET extraction_status='MANUAL_REVIEW',issue=$5,updated_at=now()
+      WHERE id=$3 AND extraction_status<>'PARSED' AND EXISTS(SELECT 1 FROM failed)`,[job.id,job.lease_token,documentId??null,diagnostic.code,diagnostic.message]);
   } finally { clearInterval(heartbeat); await db.end(); }
 }

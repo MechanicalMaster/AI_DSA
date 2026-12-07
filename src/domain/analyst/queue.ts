@@ -1,0 +1,15 @@
+import { transaction } from "../cam/service";
+import { WorkflowError } from "../../workflows/transition";
+export async function analystQueue(actorId:string) {
+ return transaction(async db=>{
+  const actor=(await db.query("SELECT * FROM users WHERE id=$1 AND active",[actorId])).rows[0];if(!actor||!["ADMIN","ANALYST"].includes(actor.role))throw new WorkflowError(403,"Staff access required.");
+  const cases=(await db.query(`SELECT a.id,a.state,a.version,b.display_name,
+   (SELECT count(*)::int FROM documents d WHERE d.application_id=a.id AND NOT EXISTS(SELECT 1 FROM documents n WHERE n.replaces_id=d.id) AND (d.status IN ('MANUAL_REVIEW','REJECTED') OR d.extraction_status='MANUAL_REVIEW')) AS blocked,
+   (SELECT count(*)::int FROM documents d WHERE d.application_id=a.id AND NOT EXISTS(SELECT 1 FROM documents n WHERE n.replaces_id=d.id) AND (d.status='QUARANTINED' OR d.status='READY' AND d.extraction_status='PENDING')) AS processing,
+   (SELECT count(*)::int FROM documents d WHERE d.application_id=a.id AND d.status='READY' AND d.extraction_status='PARSED' AND NOT EXISTS(SELECT 1 FROM documents n WHERE n.replaces_id=d.id) AND NOT EXISTS(SELECT 1 FROM document_reviews r WHERE r.document_id=d.id AND r.source_hash=d.sha256)) AS review_ready,
+   (SELECT count(*)::int FROM credit_findings f WHERE f.application_id=a.id AND f.status<>'RESOLVED') AS findings
+   FROM applications a JOIN borrowers b ON b.id=a.borrower_id WHERE a.tenant_id=$1 AND ($2='ADMIN' OR a.analyst_id=$3) ORDER BY a.updated_at DESC LIMIT 100`,[actor.tenant_id,actor.role,actor.id])).rows;
+  const tasks=(await db.query(`SELECT t.id,t.application_id,t.kind,t.status,t.created_at,b.display_name FROM manual_tasks t JOIN applications a ON a.id=t.application_id JOIN borrowers b ON b.id=a.borrower_id WHERE a.tenant_id=$1 AND ($2='ADMIN' OR a.analyst_id=$3) AND t.status='OPEN' ORDER BY t.created_at`,[actor.tenant_id,actor.role,actor.id])).rows;
+  return {cases,tasks};
+ });
+}

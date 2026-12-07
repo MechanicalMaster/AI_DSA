@@ -27,6 +27,7 @@ export function ShellNavigation({ admin }: { admin: boolean }) {
   }, [open]);
   useEffect(() => setOpen(false), [path]);
   const items = [
+    { href: "/analyst", label: "Analyst work queue", icon: ListChecks },
     { href: "/applications", label: "Applications", icon: PanelsTopLeft },
     ...(admin ? [{ href: "/leads", label: "Leads", icon: UsersRound }] : []),
     { href: "/credit", label: "Credit queries", icon: ListChecks },
@@ -81,7 +82,9 @@ export function Breadcrumbs() {
           ? "Applications"
           : root === "leads"
             ? "Leads"
-            : root === "credit"
+            : root === "analyst"
+              ? "Analyst work queue"
+              : root === "credit"
               ? "Credit queries"
               : root === "documents"
                 ? "Source evidence"

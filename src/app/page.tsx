@@ -40,6 +40,7 @@ export default async function Home({
         <>
           <h1>Staff access confirmed</h1>
           <p>Signed in as {staff.role === "ADMIN" ? "Admin" : "Analyst"}.</p>
+          <p><a href="/analyst">Open analyst work queue</a></p>
           <p>
             <a href="/applications">View applications</a>
           </p>

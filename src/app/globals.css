@@ -1975,3 +1975,11 @@
  .borrower-bank-details { border:1px solid #dce4ef; border-radius:12px; padding:16px; margin:24px 0; background:white; }
  .borrower-bank-details>summary { font-size:14px; font-weight:600; color:#214b87; cursor:pointer; padding:4px 0; }
 }
+
+@layer components {
+ .processing-card { border:1px solid #d7e1ef; border-radius:12px; padding:18px; margin:16px 0; background:white; overflow-wrap:anywhere; }
+ .processing-card h3 { margin-top:0; }
+ .processing-issue { background:#fffbf0; border-left:3px solid #a77b2a; padding:12px; font-size:13px; color:#624a1e; }
+ .analyst-workspace .workspace-panel { margin:24px 0; }
+ .analyst-workspace td { vertical-align:top; }
+}

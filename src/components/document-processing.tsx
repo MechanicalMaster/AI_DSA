@@ -1,0 +1,24 @@
+"use client";
+import { useCallback,useEffect,useState } from "react";
+import { Button } from "./ui/button";
+import { StatusBadge } from "./case-workspace";
+type Doc={id:string;type:string;status:string;extraction_status:string;version:number;issue:string|null;job_status?:string;run_at?:string;duration_ms?:number;issue_code?:string;issue_message?:string;reviewed?:boolean;run_status?:string};
+export function DocumentProcessing({applicationId,version,initial}:{applicationId:string;version:number;initial:Doc[]}) {
+ const [data,setData]=useState({version,documents:initial}),[message,setMessage]=useState(""),[busy,setBusy]=useState<string|null>(null);
+ const refresh=useCallback(async()=>{try{const r=await fetch("/api/applications/"+applicationId+"/processing",{cache:"no-store"});const b=await r.json();if(!r.ok)throw Error(b.error?.message??"Unable to read document progress.");setData(b.data);}catch(e){setMessage(e instanceof Error?e.message:"Unable to refresh.");}},[applicationId]);
+ useEffect(()=>{void refresh();},[refresh,version]);
+ const pending=data.documents.some(d=>d.status==="QUARANTINED"||["PENDING","RUNNING"].includes(d.job_status??""));
+ useEffect(()=>{if(!pending)return;const timer=setInterval(()=>void refresh(),3000);return()=>clearInterval(timer);},[pending,refresh]);
+ async function retry(id:string){setBusy(id);setMessage("");try{const r=await fetch("/api/applications/"+applicationId+"/processing",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({documentId:id,expectedVersion:data.version,requestId:crypto.randomUUID()})});const b=await r.json();if(!r.ok)throw Error(b.error?.message??"Could not queue extraction.");setMessage("Extraction queued. Progress refreshes automatically. Identity and source checks still apply.");await refresh();}catch(e){setMessage(e instanceof Error?e.message:"Retry failed.");}finally{setBusy(null);}}
+ return <div className="document-processing"><Button variant="outline" onClick={()=>void refresh()}>Refresh document status</Button>{message&&<p role="status">{message}</p>}
+  {!data.documents.length&&<p>No documents uploaded.</p>}
+  {data.documents.map(d=><article key={d.id} className="processing-card"><h3>{d.type==="UNKNOWN"?"Source PDF":d.type.replaceAll("_"," ")}</h3><p className="record-id">Document {d.id} — <StatusBadge value={d.status}/> — version {d.version}</p>
+   <p>Extraction <StatusBadge value={d.job_status==="RUNNING"?"RUNNING":d.extraction_status} label={d.job_status==="RUNNING"?"Processing":d.job_status==="PENDING"?"Queued":d.extraction_status.replaceAll("_"," ")}/></p>
+   {d.status==="READY"&&d.extraction_status==="PARSED"&&<p>{d.reviewed?"Analyst review recorded":"Extracted facts are ready for analyst review."}</p>}
+   {d.issue&&<p className="processing-issue">{d.issue_code&&<strong>{d.issue_code}: </strong>}{d.issue_message??d.issue}</p>}
+   {d.run_at&&<p className="field-hint">Last model attempt: {new Date(d.run_at).toLocaleString("en-IN",{timeZone:"Asia/Kolkata"})} IST · {d.run_status}{d.duration_ms?" · "+(d.duration_ms/1000).toFixed(1)+"s":""}{!d.issue_code&&d.run_status!=="SUCCEEDED"?" · Detailed reason was not retained by the older worker.":""}</p>}
+   {d.status==="READY"&&<a href={"/api/documents/"+d.id+"/view"}>Download scanned PDF</a>}
+   {d.status==="READY"&&d.extraction_status==="MANUAL_REVIEW"&&<p><Button disabled={busy===d.id} onClick={()=>void retry(d.id)}>{busy===d.id?"Queuing…":"Retry extraction"}</Button></p>}
+  </article>)}
+ </div>;
+}

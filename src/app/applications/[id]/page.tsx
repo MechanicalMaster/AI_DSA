@@ -1,3 +1,4 @@
+import { DocumentProcessing } from "../../../components/document-processing";
 import { BankMonthlySummary } from "../../../components/bank-monthly-summary";
 import { bankSummariesIn } from "../../../domain/banking/read";
 import { jobConnection } from "../../../workflows/document-jobs";
@@ -23,7 +24,7 @@ import { staffFromTicket } from "../../../server/staff";
 import { visibleCase } from "../../../domain/applications/cases";
 
 import { database } from "../../../server/db";
-import { chooseFact, assignAnalyst, retryExtraction, retryDocumentInspection, confirmGstin } from "./actions";
+import { chooseFact, assignAnalyst, retryDocumentInspection, confirmGstin } from "./actions";
 import { Upload } from "./upload";
 
 export default async function CaseDetail({
@@ -88,6 +89,9 @@ export default async function CaseDetail({
     where: { application_id: app.id, status: { not: "RESOLVED" } },
     include: { credit_queries: true },
   });
+  const currentDocuments=documents.filter(d=>!documents.some(n=>n.replaces_id===d.id));
+  const blockedDocuments=currentDocuments.some(d=>d.status==="MANUAL_REVIEW"||d.status==="REJECTED"||d.extraction_status==="MANUAL_REVIEW");
+  const pendingDocuments=currentDocuments.some(d=>d.status==="QUARANTINED"||d.status==="READY"&&d.extraction_status==="PENDING");
   const next =
     app.state === "SUBMITTED"
       ? {
@@ -117,6 +121,12 @@ export default async function CaseDetail({
                 detail:
                   "Upload financials, bank statements and GST returns to begin assessment.",
               }
+            : blockedDocuments
+              ? {href:"#documents",title:"Resolve document processing blockers",detail:"Extraction or inspection needs attention. Check the failure reason before retrying; there are no usable facts from blocked files."}
+            : pendingDocuments
+              ? {href:"#documents",title:"Track document processing",detail:"Source processing is queued or running. Wait for validated extraction before selecting evidence."}
+            : !facts.length
+              ? {href:"#documents",title:"Obtain validated source facts",detail:"No extracted facts are available for review. Check the source documents and their processing status."}
             : !selections.length
               ? {
                   href: "#source-facts",
@@ -324,78 +334,10 @@ export default async function CaseDetail({
                 <a href={"/applications/" + app.id}>Refresh document status</a>
               </p>
               <BankMonthlySummary summaries={bankSummaries} sources />
-              {documents.length ? (
-                <ul>
-                  {documents.map((document) => (
-                    <li key={document.id}>
-                      <h3>
-                        {document.type === "UNKNOWN"
-                          ? "Source PDF"
-                          : document.type.replaceAll("_", " ")}
-                      </h3>
-                      <p>
-                        Document {document.id} —{" "}
-                        <StatusBadge
-                          value={document.status}
-                          label={document.status}
-                        />{" "}
-                        — version {document.version}
-                      </p>
-                      <p>
-                        Extraction{" "}
-                        <StatusBadge
-                          value={document.extraction_status}
-                          label={document.extraction_status}
-                        />
-                      </p>
-                      {document.status === "READY" &&
-                        document.extraction_status === "PARSED" && (
-                          <p>
-                            {document.document_reviews.some(
-                              (r) => r.source_hash === document.sha256,
-                            )
-                              ? "Analyst review recorded"
-                              : "Analyst review pending"}
-                          </p>
-                        )}
-                      {document.extraction_status === "MANUAL_REVIEW" &&
-                        document.status === "READY" && (
-                          <form action={retryExtraction}>
-                            <input
-                              type="hidden"
-                              name="documentId"
-                              value={document.id}
-                            />
-                            <button>Retry extraction</button>
-                          </form>
-                        )}
-                      {document.status==="MANUAL_REVIEW"&&/Inspection unavailable|Scan attempts exhausted/i.test(document.issue??"")&&<form action={retryDocumentInspection}>
-                        <input type="hidden" name="applicationId" value={app.id}/>
-                        <input type="hidden" name="documentId" value={document.id}/>
-                        <input type="hidden" name="expectedVersion" value={app.version}/>
-                        <input type="hidden" name="requestId" value={crypto.randomUUID()}/>
-                        <button>Retry security checks</button>
-                      </form>}
-                      {document.issue && <p>{document.issue}</p>}
-                      {document.status === "QUARANTINED" && (
-                        <p>
-                          Scanning pending. If this persists, ask the operator
-                          to check the worker and ClamAV.
-                        </p>
-                      )}
-                      {document.status === "READY" && (
-                        <a href={"/api/documents/" + document.id + "/view"}>
-                          Download scanned PDF
-                        </a>
-                      )}
-                    </li>
-                  ))}
-                </ul>
-              ) : (
-                <EmptyState title="No documents uploaded.">
-                  Add a searchable PDF to start collecting evidence.
-                </EmptyState>
-              )}
+              <DocumentProcessing applicationId={app.id} version={app.version} initial={currentDocuments.map(d=>({id:d.id,type:d.type,status:d.status,extraction_status:d.extraction_status,version:d.version,issue:d.issue}))}/>
+              {currentDocuments.filter(d=>d.status==="MANUAL_REVIEW"&&/Inspection unavailable|Scan attempts exhausted/i.test(d.issue??"")).map(d=><form key={d.id} action={retryDocumentInspection}>
+                <input type="hidden" name="applicationId" value={app.id}/><input type="hidden" name="documentId" value={d.id}/><input type="hidden" name="expectedVersion" value={app.version}/><input type="hidden" name="requestId" value={crypto.randomUUID()}/><button>Retry security checks</button>
+              </form>)}
             </CardContent>
           </Card>
           <Card>
