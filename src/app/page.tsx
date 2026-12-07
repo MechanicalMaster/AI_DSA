@@ -1,3 +1,4 @@
+import { readUploadDiagnostics } from "../server/upload-diagnostics";
 import { AppShell } from "../components/app-shell";
 import { Layers3, ArrowRight } from "lucide-react";
 import { cookies } from "next/headers";
@@ -31,6 +32,7 @@ export default async function Home({
   searchParams: Promise<{ error?: string }>;
 }) {
   const staff = await staffFromTicket((await cookies()).get("staff")?.value);
+  const diagnostics=staff?.role==="ADMIN"?await readUploadDiagnostics(staff.tenantId):[];
   const content = (
     <main className={staff ? "account-page" : "auth-card"}>
       <p className="eyebrow">CreditOS · Synthetic demo</p>
@@ -46,6 +48,12 @@ export default async function Home({
               <a href="/leads">Import and review leads</a>
             </p>
           )}
+          {staff.role==="ADMIN" && <section aria-label="Upload diagnostics">
+            <h2>Upload diagnostics</h2>
+            <p>Recent failed admin uploads. Match the request reference shown beside the upload form. Document content, filenames, credentials and raw exception messages are excluded.</p>
+            <a href="/">Refresh upload diagnostics</a>
+            {diagnostics.length?<div className="record-table"><table><thead><tr><th>Time</th><th>Reference</th><th>HTTP</th><th>Stage</th><th>Error</th></tr></thead><tbody>{diagnostics.map((d,i)=><tr key={d.requestId+i}><td>{new Date(d.time).toLocaleString("en-IN",{timeZone:"Asia/Kolkata"})}</td><td>{d.requestId}</td><td>{d.status}</td><td>{d.stage}</td><td>{d.errorType} · {d.errorCode}{d.causeCode?" / "+d.causeCode:""}</td></tr>)}</tbody></table></div>:<p>No upload failures have been recorded by the new diagnostics yet. Earlier generic failures were not retained.</p>}
+          </section>}
           <form action={signOut}>
             <button>Sign out</button>
           </form>

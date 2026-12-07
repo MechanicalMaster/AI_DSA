@@ -1,4 +1,5 @@
 "use client";
+import { uploadResponse } from "../../../domain/diagnostics/upload-response";
 import { Button } from "../../../components/ui/button";
 import { UploadCloud } from "lucide-react";
 import { useState } from "react";
@@ -15,29 +16,25 @@ export function Upload({ applicationId }: { applicationId: string }) {
         const form = event.currentTarget;
         setBusy(true);
         setMessage("");
+        let requestId="";
         try {
+          requestId=crypto.randomUUID();
           const response = await fetch(
             "/api/applications/" + applicationId + "/documents",
             {
               method: "POST",
               body: new FormData(form),
-              headers: { "Idempotency-Key": crypto.randomUUID() },
+              headers: { "Idempotency-Key": crypto.randomUUID(),"X-Request-ID":requestId },
             },
           );
-          const result = await response.json();
-          setMessage(
-            response.ok
-              ? result.data.duplicate
-                ? "This PDF is already on the case."
-                : "Uploaded to private quarantine. Scanning is pending."
-              : result.error.message,
-          );
-          if (response.ok) {
+          const result=await uploadResponse(response,requestId);
+          setMessage(result.message);
+          if(result.ok) {
             form.reset();
             router.refresh();
           }
         } catch {
-          setMessage("Upload failed. Please retry.");
+          setMessage(requestId?"No upload response was received. Check your connection and retry. Reference: "+requestId+".":"Open the HTTPS demo or localhost to upload securely.");
         } finally {
           setBusy(false);
         }
