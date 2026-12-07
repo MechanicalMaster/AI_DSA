@@ -1,3 +1,4 @@
+import { gstIdentityReady } from "../applications/gst-identity";
 import pg from "pg";
 import { randomUUID } from "node:crypto";
 import { z } from "zod";
@@ -57,6 +58,7 @@ export async function creditReadinessIn(db:pg.Client,actorId:string,applicationI
       WHERE d.application_id=$1 AND d.status='READY' AND d.extraction_status='PARSED'
       AND NOT EXISTS(SELECT 1 FROM documents newer WHERE newer.replaces_id=d.id)`,[applicationId])).rows.map(r=>r.type);
     if(!["FINANCIALS","BANK","GST"].every(t=>reviewed.includes(t))) blockers.push("Review financials, bank and GST documents.");
+    if(!await gstIdentityReady(db,applicationId)) blockers.push("Confirm borrower GSTIN and match the GST Entity Profile to the borrower before approval.");
     if(!input.facts.some(f=>f.key==="constitution"&&f.value!==null&&f.unit==="TEXT")) blockers.push("Confirm constitution and critical identity facts.");
     if(!input.assumptions?.inventoryPurposeVerified) blockers.push("Confirm funding purpose.");
     if(analysis) {

@@ -1,3 +1,4 @@
+import { bankSummariesIn } from "../banking/read";
 import pg from "pg";
 import { randomUUID } from "node:crypto";
 import { z } from "zod";
@@ -34,7 +35,7 @@ async function inputs(db:pg.Client,id:string) {
  const question=nextField(confirmed,candidates);
  const proposal=question?(await db.query("SELECT * FROM borrower_messages WHERE application_id=$1 AND field=$2 AND basis_hash=$3 ORDER BY created_at DESC,id DESC LIMIT 1",[id,question.field,basis[question.field]])).rows[0]:null;
  const documents=(await db.query(`SELECT id,type,status,extraction_status,issue FROM documents d WHERE application_id=$1 AND NOT EXISTS(SELECT 1 FROM documents n WHERE n.replaces_id=d.id) ORDER BY created_at`,[id])).rows;
- return {candidates,basis,confirmed,question,proposal:proposal?{id:proposal.id,field:proposal.field,value:proposal.value}:null,documents};
+ return {candidates,basis,confirmed,bankSummaries:await bankSummariesIn(db,id),question,proposal:proposal?{id:proposal.id,field:proposal.field,value:proposal.value}:null,documents};
 }
 export async function onboarding(token:string,id:string) {
  return transaction(async db=>{const {app}=await lockedBorrower(db,token,id,false);const data=await inputs(db,id);return {version:app.version,state:app.state,editable:["ONBOARDING","COLLECTING"].includes(app.state),...data,confirmedCount:Object.keys(data.confirmed).length,total:fields.length};});

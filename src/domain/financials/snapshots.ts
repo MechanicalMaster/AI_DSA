@@ -28,7 +28,10 @@ export async function financialInput(db: pg.Client, applicationId: string) {
   const documents = (await db.query("SELECT id,sha256,version,status,extraction_status,replaces_id FROM documents WHERE application_id=$1 ORDER BY id",[applicationId])).rows;
   const resolutions=(await db.query("SELECT id,basis_hash,evidence_id,source_hash FROM query_resolutions WHERE application_id=$1 ORDER BY id",[applicationId])).rows;
   const documentReviews=(await db.query("SELECT r.id,r.document_id,r.source_hash FROM document_reviews r JOIN documents d ON d.id=r.document_id WHERE d.application_id=$1 ORDER BY r.id",[applicationId])).rows;
-  const input = {schemaVersion:1,resolutions,documentReviews,facts,assumptions:assumption ? assumptionsSchema.parse(assumption.values_json) : null,
+  const gstIdentity=(await db.query(`SELECT id,value_json FROM facts WHERE application_id=$1 AND key='gstin' AND period='CURRENT'
+    AND origin='DECLARED' AND (value_json->>'borrowerConfirmed'='true' OR value_json->>'identityConfirmed'='true')
+    ORDER BY created_at DESC,id DESC LIMIT 1`,[applicationId])).rows[0];
+  const input = {schemaVersion:2,gstIdentity:gstIdentity ? {factId:gstIdentity.id,gstin:gstIdentity.value_json.value} : null,resolutions,documentReviews,facts,assumptions:assumption ? assumptionsSchema.parse(assumption.values_json) : null,
     assumptionRevisionId:assumption?.id ?? null,documents};
   const hash = createHash("sha256").update(JSON.stringify({calculationVersion,...input})).digest("hex");
   return {input,hash};

@@ -1,3 +1,5 @@
+import { deriveFinancialFields } from "../../src/domain/financials/derive";
+import { confirmProfileGstin } from "../../src/domain/applications/gst-identity";
 import { test, expect } from "@playwright/test";
 import { randomUUID } from "node:crypto";
 import { readFile, writeFile, mkdir } from "node:fs/promises";
@@ -20,6 +22,7 @@ test("three real PDFs produce replay-labelled evidence and separately selected f
   const admin=await db.user.findUniqueOrThrow({where:{authSubject:"demo-admin"}});
   const analyst=await db.user.findUniqueOrThrow({where:{authSubject:"demo-analyst"}});
   const app=await createCase(admin.id,{requestId:randomUUID(),name:"Shree Electricals"});
+ await confirmProfileGstin(admin.id,app,{expectedVersion:1,requestId:randomUUID(),gstin:"27AAAAA0000A1Z5",source:"Synthetic borrower registration confirmed independently for test."});
   const queue=await jobConnection();
   const oracle=JSON.parse(await readFile("fixtures/shree-electricals/expected-results.json","utf8"));
   // Fixture adapters are test-only. The production replay adapter reads explicitly supplied recordings.
@@ -55,16 +58,23 @@ test("three real PDFs produce replay-labelled evidence and separately selected f
       const fact=facts.find(f=>f.key==="bank_"+key&&f.period===month.month)!;
       expect(Number((fact.value_json as {value:string}).value)).toBe(month[key]);
     }
-    for(const [month,value] of Object.entries(oracle.gst_monthly)) {
-      const fact=facts.find(f=>f.key==="gst_supplies"&&f.period===month)!;
-      expect(Number((fact.value_json as {value:string}).value)).toBe(value);
+    const gstOracle=JSON.parse(await readFile("fixtures/shree-electricals/gst-report-expected.json","utf8"));
+    for(const [year,data] of Object.entries(gstOracle.years) as [string,{sales_inr:number;purchases_inr:number;suppliers:{name:string;gstin:string;purchase_inr:number}[]}][]) {
+      const value=(key:string)=> (facts.find(f=>f.key===key&&f.period===year)!.value_json as {value:string}).value;
+      expect(Number(value("gst_total"))).toBe(data.sales_inr);
+      expect(Number(value("gst_purchases"))).toBe(data.purchases_inr);
+      for(const [i,supplier] of data.suppliers.slice(0,3).entries()) {
+        expect(value(`gst_supplier_${i+1}_name`)).toBe(supplier.name);
+        expect(value(`gst_supplier_${i+1}_gstin`)).toBe(supplier.gstin);
+        expect(Number(value(`gst_supplier_${i+1}_purchases`))).toBe(supplier.purchase_inr);
+      }
     }
-    const gstTotal=facts.find(f=>f.key==="gst_total")!;
-    expect(Number((gstTotal.value_json as {value:string}).value)).toBe(oracle.gst_total_inr);
+    expect(facts.filter(f=>f.key.startsWith("gst_")).length).toBe(24);
+    expect(facts.some(f=>f.key==="gst_supplies")).toBe(false);
     expect(await db.fact_selections.count({where:{application_id:app}})).toBe(0);
     expect(facts.every(f=>f.evidence?.source_kind==="DOCUMENT")).toBe(true);
     const target=facts.find(f=>f.key==="revenue"&&f.period==="FY26")!;
-    await expect(selectFact(admin.id,app,target.id,1)).rejects.toMatchObject({status:404});
+    await expect(selectFact(admin.id,app,target.id,2)).rejects.toMatchObject({status:404});
     await page.goto("/");
     await page.getByLabel("Password").fill(process.env.ADMIN_PASSWORD!);
     await page.getByRole("button",{name:"Sign in"}).click();
@@ -82,7 +92,7 @@ test("three real PDFs produce replay-labelled evidence and separately selected f
     await row.getByRole("button",{name:"Select fact",exact:true}).click();
     await expect(page.getByText("Selected by analyst")).toBeVisible();
     await row.getByRole("link",{name:"Source page 1",exact:true}).click();
-    await expect(page.locator("pre")).toContainText("Revenue 540 620");
+    await expect(page.locator("pre")).toContainText("By Sales 540 620");
     const selection=await db.fact_selections.findFirstOrThrow({where:{application_id:app,key:"revenue",period:"FY26"},include:{facts:true}});
     expect(selection.facts.origin).toBe("REVIEWED");
     expect(selection.facts.supersedes_id).toBe(target.id);
@@ -138,7 +148,7 @@ test("an extraction worker cannot commit after its lease is reclaimed",async()=>
     expect(await db.model_runs.count({where:{case_id:app,status:"STALE"}})).toBe(1);
     await processExtractionJob(reclaimed,async()=>({raw,providerId:null}));
     expect((await db.documents.findUniqueOrThrow({where:{id}})).extraction_status).toBe("PARSED");
-    expect(await db.facts.count({where:{application_id:app}})).toBe(raw.fields.length);
+    expect(await db.facts.count({where:{application_id:app}})).toBe(raw.fields.length+deriveFinancialFields(raw.fields).length);
   } finally {await queue.end();}
 });
 

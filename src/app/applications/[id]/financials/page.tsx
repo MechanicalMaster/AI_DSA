@@ -1,3 +1,4 @@
+import { database } from "../../../../server/db";
 import {
   CaseContext,
   MetricCard,
@@ -40,14 +41,18 @@ export default async function Financials({
   const app = await visibleCase(staff.id, (await params).id);
   if (!app) notFound();
   const { input, snapshot } = await currentFinancials(app.id);
+  const selectedSources=input.facts.length?await database().facts.findMany({where:{application_id:app.id,id:{in:input.facts.map(f=>f.factId)}},select:{id:true,supersedes_id:true,value_json:true}}):[];
+  const sourceProvenance=new Map(selectedSources.map(f=>[f.id,f]));
   const result =
     snapshot?.result ??
     calculateFinancials({ facts: input.facts, assumptions: input.assumptions });
   const source = (key: string, period: string | null, value: string | null) => {
     const fact = input.facts.find((f) => f.key === key && f.period === period);
+    const provenance=fact?sourceProvenance.get(fact.factId):undefined;
+    const calculated=Boolean((provenance?.value_json as {derivation?:{method:string}}|undefined)?.derivation?.method);
     return fact ? (
-      <a href={"/documents/" + fact.documentId + "/pages/" + fact.page}>
-        {value ?? "Unknown"}
+      <a href={calculated&&provenance?.supersedes_id?"/applications/"+app.id+"#fact-"+provenance.supersedes_id:"/documents/" + fact.documentId + "/pages/" + fact.page}>
+        {value ?? "Unknown"}{calculated?" (calculated)":""}
       </a>
     ) : (
       (value ?? "Unknown")
@@ -111,7 +116,7 @@ export default async function Financials({
         .
       </p>
       <p>
-        Only analyst-selected facts are used. Amounts are INR and ratios are
+        Account labels are mapped to the financial spread. Missing subtotals are calculated from complete source components, never guessed. Only analyst-selected facts are used. Amounts are INR and ratios are
         fractions or multiples.
       </p>
       {status === "failed" && (

@@ -217,6 +217,7 @@ model documents {
   other_documents   documents[]        @relation("documentsTodocuments")
   evidence          evidence[]
   model_runs        model_runs[]
+  bank_statement_extractions bank_statement_extractions?
 
   @@unique([application_id, sha256])
   @@unique([id, application_id])
@@ -246,6 +247,7 @@ model model_runs {
   duration_ms    Int?
   provider_id    String?
   created_at     DateTime     @default(now()) @db.Timestamptz(6)
+  bank_statement_extractions bank_statement_extractions[]
   analyses       analyses[]
   cams           cams[]
   facts          facts[]
@@ -836,4 +838,16 @@ enum ApplicationState {
   SUBMITTED
   HOLD
   REJECTED
+}
+
+model bank_statement_extractions {
+  document_id String @id @db.Uuid
+  application_id String @db.Uuid
+  model_run_id String @db.Uuid
+  source_hash String
+  payload Json
+  created_at DateTime @default(now()) @db.Timestamptz(6)
+  @@unique([document_id,application_id])
+  documents documents @relation(fields:[document_id,application_id],references:[id,application_id],onDelete:NoAction,onUpdate:NoAction)
+  model_runs model_runs @relation(fields:[model_run_id],references:[id],onDelete:NoAction,onUpdate:NoAction)
 }

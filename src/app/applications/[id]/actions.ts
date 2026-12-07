@@ -7,6 +7,7 @@ import { selectFact } from "../../../domain/facts/select";
 import { database } from "../../../server/db";
 import { visibleCase } from "../../../domain/applications/cases";
 import { z } from "zod";
+import { confirmProfileGstin } from "../../../domain/applications/gst-identity";
 
 export async function chooseFact(form:FormData) {
   const appId=z.uuid().parse(form.get("applicationId"));
@@ -50,4 +51,17 @@ export async function retryExtraction(form:FormData) {
     await tx.documents.update({where:{id:docId},data:{extraction_status:"PENDING",issue:null}});
   });
   revalidatePath("/applications/"+doc.application_id);
+}
+
+export async function confirmGstin(form:FormData) {
+  const appId=z.uuid().parse(form.get("applicationId"));
+  const staff=await staffFromTicket((await cookies()).get("staff")?.value);
+  if(!staff) redirect("/");
+  try {
+    if(form.get("independentConfirmation")!=="on") throw new Error("Independent confirmation required");
+    await confirmProfileGstin(staff.id,appId,{gstin:String(form.get("gstin")),source:String(form.get("source")),
+      expectedVersion:Number(form.get("expectedVersion")),requestId:String(form.get("requestId"))});
+  } catch { redirect("/applications/"+appId+"?review=identity-failed#borrower-identity"); }
+  revalidatePath("/applications/"+appId);
+  redirect("/applications/"+appId+"#borrower-identity");
 }

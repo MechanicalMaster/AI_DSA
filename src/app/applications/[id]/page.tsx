@@ -1,3 +1,6 @@
+import { BankMonthlySummary } from "../../../components/bank-monthly-summary";
+import { bankSummariesIn } from "../../../domain/banking/read";
+import { jobConnection } from "../../../workflows/document-jobs";
 import {
   CaseHeader,
   ApplicationProgress,
@@ -20,7 +23,7 @@ import { staffFromTicket } from "../../../server/staff";
 import { visibleCase } from "../../../domain/applications/cases";
 
 import { database } from "../../../server/db";
-import { chooseFact, assignAnalyst, retryExtraction } from "./actions";
+import { chooseFact, assignAnalyst, retryExtraction, confirmGstin } from "./actions";
 import { Upload } from "./upload";
 
 export default async function CaseDetail({
@@ -34,6 +37,9 @@ export default async function CaseDetail({
   if (!staff) redirect("/");
   const app = await visibleCase(staff.id, (await params).id);
   if (!app) notFound();
+  const bankDb=await jobConnection();
+  let bankSummaries;
+  try { bankSummaries=await bankSummariesIn(bankDb,app.id); } finally { await bankDb.end(); }
   const documents = await database().documents.findMany({
     where: { application_id: app.id },
     include: { document_reviews: true },
@@ -49,6 +55,9 @@ export default async function CaseDetail({
     include: { evidence: true },
     orderBy: { created_at: "asc" },
   });
+  const identity = declarations.filter(f=>f.key==="gstin"&&f.period==="CURRENT").at(-1)?.value_json as {value?:string}|undefined;
+  const identityEditable = ["DRAFT","ONBOARDING","COLLECTING","ASSESSING","CREDIT_REVIEW"].includes(app.state);
+  const identityFailed = (await searchParams).review === "identity-failed";
   const help = await database().borrower_help_requests.findMany({
     where: { application_id: app.id },
     orderBy: { created_at: "desc" },
@@ -139,6 +148,25 @@ export default async function CaseDetail({
         admin={staff.role === "ADMIN"}
       />
       <ApplicationProgress state={app.state} />
+      <Card id="borrower-identity">
+        <CardHeader><CardTitle>Borrower identity</CardTitle></CardHeader>
+        <CardContent>
+          <p>Borrower: {app.borrowers.display_name} · Confirmed GSTIN: {identity?.value ?? "Not confirmed"}</p>
+          <p>Confirm the GSTIN from the borrower or a separate registration record before processing the GST report. The report must match this GSTIN and the borrower name on its Entity Profile page.</p>
+          {identityFailed && <p role="alert">Identity confirmation failed. Check the GSTIN format, independent source, confirmation and current application version.</p>}
+          {identityEditable && <form action={confirmGstin}>
+            <input type="hidden" name="applicationId" value={app.id} />
+            <input type="hidden" name="expectedVersion" value={app.version} />
+            <input type="hidden" name="requestId" value={crypto.randomUUID()} />
+            <label htmlFor="profile-gstin">Confirmed borrower GSTIN</label>
+            <input id="profile-gstin" name="gstin" defaultValue={identity?.value ?? ""} required maxLength={15} autoComplete="off" />
+            <label htmlFor="gstin-source">Independent confirmation source</label>
+            <input id="gstin-source" name="source" required minLength={10} maxLength={500} placeholder="Borrower confirmation or separate registration record" />
+            <label><input type="checkbox" name="independentConfirmation" required /> I confirmed this GSTIN independently of the uploaded GST report.</label>
+            <button type="submit">Confirm borrower GSTIN</button>
+          </form>}
+        </CardContent>
+      </Card>
       <div className="section-caption">
         <h2>Financial summary</h2>
         <a href={"/applications/" + app.id + "/financials"}>
@@ -295,6 +323,7 @@ export default async function CaseDetail({
               <p>
                 <a href={"/applications/" + app.id}>Refresh document status</a>
               </p>
+              <BankMonthlySummary summaries={bankSummaries} sources />
               {documents.length ? (
                 <ul>
                   {documents.map((document) => (
@@ -400,6 +429,7 @@ export default async function CaseDetail({
                     const value = fact.value_json as {
                       value: string | null;
                       confidence: number;
+                      derivation?: {method:string;inputs?:{key:string;period:string;page:number;value:string;unit:string;coefficient:number;factId?:string}[]};
                     };
                     const locator = fact.evidence?.locator as
                       { page?: number } | undefined;
@@ -407,13 +437,23 @@ export default async function CaseDetail({
                       (s) => s.facts.supersedes_id === fact.id,
                     );
                     return (
-                      <li key={fact.id}>
+                      <li key={fact.id} id={"fact-"+fact.id}>
                         <p>
                           {fact.key} · {fact.period} ·{" "}
                           {value.value ?? "Unknown"} {fact.unit} ·{" "}
                           {Math.round(value.confidence * 100)}% confidence ·{" "}
                           {fact.model_runs?.mode}
                         </p>
+                        {(fact.value_json as {derivation?:{method:string}}).derivation?.method === "bank-monthly-v1" && <p>Server-calculated monthly value from transaction rows; not a printed statement total.</p>}
+                        {value.derivation?.method === "financial-normalization-v1" && <details>
+                          <summary>Server-calculated financial subtotal · calculation inputs</summary>
+                          <p>Calculated in INR from evidenced inputs. A calculated input links to its own source chain.</p>
+                          <ul>{value.derivation.inputs?.map(input=><li key={input.key+input.period}>
+                            {input.coefficient<0?"−":"+"} {input.key} · {input.period} · {input.value} {input.unit}{" "}
+                            {input.factId && <a href={"#fact-"+input.factId}>View input fact</a>}{" "}
+                            <a href={`/documents/${fact.evidence?.document_id}/pages/${input.page}`}>Input source page {input.page}</a>
+                          </li>)}</ul>
+                        </details>}
                         {fact.evidence && (
                           <>
                             <blockquote>{fact.evidence.quote}</blockquote>

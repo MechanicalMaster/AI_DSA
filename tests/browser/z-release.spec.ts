@@ -212,8 +212,11 @@ test("fresh web-demo lead to approved CAM replay submission keeps one case witho
           exact: true,
         })
         .click();
+    await borrower.getByLabel("Business GSTIN").fill("27AAAAA0000A1Z5");
+    await borrower.getByRole("button",{name:"Review my answer"}).click();
+    await borrower.getByRole("button",{name:"Confirm my answer",exact:true}).click();
     await expect(
-      borrower.getByText("7 of 7 business fields confirmed", { exact: false }),
+      borrower.getByText("8 of 8 business fields confirmed", { exact: false }),
     ).toBeVisible();
     await upload("bank-statement.pdf");
     await upload("gst-summary.pdf");

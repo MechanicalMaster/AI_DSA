@@ -9,3 +9,7 @@ test("typed onboarding preserves decimal INR and limits input to the current con
  assert.equal(nextField({},[candidate])?.component,"confirm");assert.equal(nextField({constitution:"Proprietorship"},[candidate])?.field,"vintage_years");
  assert(nextField({},[candidate,{...candidate,id:"other",value:"Partnership"}])?.conflict);
 });
+test("GSTIN is independently entered and normalized, never a document-prefill candidate",()=>{
+ assert.equal(normalizeAnswer("gstin"," 27aaaaa0000a1z5 "),"27AAAAA0000A1Z5");
+ for(const value of ["","not-a-gstin","27AAAAA0000A1Z","27AAAAA0000A1X5"])assert.throws(()=>normalizeAnswer("gstin",value));
+});

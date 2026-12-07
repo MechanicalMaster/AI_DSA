@@ -1,0 +1,14 @@
+{
+  "FY25": {
+    "opening_inventory": 6200000,
+    "purchases": 43000000,
+    "direct_costs": 1000000,
+    "gross_profit": 10800000
+  },
+  "FY26": {
+    "opening_inventory": 7000000,
+    "purchases": 49400000,
+    "direct_costs": 1400000,
+    "gross_profit": 12400000
+  }
+}

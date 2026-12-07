@@ -1,4 +1,5 @@
 "use client";
+import { BankMonthlySummary } from "../../components/bank-monthly-summary";
 import { Button } from "../../components/ui/button";
 import { FileText, Headphones } from "lucide-react";
 import { useState } from "react";
@@ -192,6 +193,7 @@ export function Interview({
           </Button>
         </p>
       </section>
+      <BankMonthlySummary summaries={data.bankSummaries} />
       <section className="borrower-assistance">
         <h2>
           <Headphones size={18} aria-hidden="true" />

@@ -1,3 +1,7 @@
+import { financialColumnSource } from "../domain/financials/columns";
+import { deriveFinancialFields } from "../domain/financials/derive";
+import { aggregateBankStatement } from "../domain/banking/aggregate";
+import { confirmedGstin } from "../domain/applications/gst-identity";
 import { randomUUID, createHash } from "node:crypto";
 import { readFile } from "node:fs/promises";
 import { z } from "zod";
@@ -47,13 +51,14 @@ export async function processExtractionJob(job: {id:string;lease_token:string;pa
       runId=randomUUID();
       const started=Date.now();
       await db.query(`INSERT INTO model_runs(id,case_id,document_id,model,mode,prompt_version,schema_version,input_hash,status)
-        VALUES($1,$2,$3,$4,$5,$6,1,$7,'RUNNING')`,
+        VALUES($1,$2,$3,$4,$5,$6,4,$7,'RUNNING')`,
         [runId,doc.application_id,doc.id,process.env.MODE==="live" ? process.env.LLM_MODEL : "recorded-replay",
           process.env.MODE==="live" ? "live":"replay",promptVersion,doc.sha256]);
       try {
         const output=await adapter({pdf:bytes,hash:doc.sha256,pages,retry:attempt>0});
         await db.query("UPDATE model_runs SET provider_id=$1,duration_ms=$2 WHERE id=$3",[output.providerId,Date.now()-started,runId]);
-        extraction=validateExtraction(output.raw,pages,doc.display_name);
+        extraction=validateExtraction(output.raw,pages,doc.display_name,await confirmedGstin(db,doc.application_id));
+        if(extraction.docType==="FINANCIALS")deriveFinancialFields(extraction.fields);
         break;
       } catch (error) {
         await db.query("UPDATE model_runs SET status=$1,duration_ms=$2 WHERE id=$3",
@@ -77,18 +82,34 @@ export async function processExtractionJob(job: {id:string;lease_token:string;pa
       await db.query("UPDATE jobs SET status='MANUAL_REVIEW',last_error='Stale extraction discarded',lease_token=NULL,lease_until=NULL WHERE id=$1",[job.id]);
       await db.query("COMMIT"); return;
     }
+    validateExtraction(extraction,pages,doc.display_name,await confirmedGstin(db,doc.application_id));
     for (const [index,text] of pages.entries()) await db.query(
       "INSERT INTO document_pages(document_id,page,text,source_hash) VALUES($1,$2,$3,$4) ON CONFLICT DO NOTHING",[doc.id,index+1,text,doc.sha256]);
-    for (const field of extraction.fields) {
-      const evidenceId=randomUUID();
+    const bank=extraction.bankStatement ? aggregateBankStatement(extraction.bankStatement,pages) : null;
+    if(bank) await db.query(`INSERT INTO bank_statement_extractions(document_id,application_id,model_run_id,source_hash,payload)
+      VALUES($1,$2,$3,$4,$5)`,[doc.id,doc.application_id,runId,doc.sha256,bank]);
+    const financial=extraction.docType==="FINANCIALS"?deriveFinancialFields(extraction.fields):[];
+    const fields=[...extraction.fields,...financial.map(d=>d.field)];
+    const factIds=new Map<string,string>();
+    if(bank) for(const month of bank.months.filter(m=>m.complete)) {
+      const row=bank.statement.transactions.find(t=>t.sequence===month.sequences[0]);
+      for(const [suffix,value] of [["opening",month.opening],["credits",month.credits],["debits",month.debits],["closing",month.closing]] as const)
+        fields.push({key:`bank_${suffix}`,period:month.month,value,unit:"INR",page:row?.page??bank.statement.periodPage,
+          quote:row?.quote??bank.statement.periodQuote,confidence:month.confidence});
+    }
+    for (const field of fields) {
+      const derivation=financial.find(d=>d.field===field);
+      const column=extraction.docType==="FINANCIALS"&&!derivation?financialColumnSource(field,pages):null;
+      const evidenceId=randomUUID(),factId=randomUUID();
       await db.query(`INSERT INTO evidence(id,application_id,source_kind,source_id,document_id,source_hash,locator,quote)
         VALUES($1,$2,'DOCUMENT',$3,$3,$4,$5,$6)`,
-        [evidenceId,doc.application_id,doc.id,doc.sha256,{schemaVersion:1,page:field.page},field.quote]);
+        [evidenceId,doc.application_id,doc.id,doc.sha256,{schemaVersion:bank||derivation?2:1,page:field.page,...(bank?{aggregationMethod:bank.method,month:field.period,pages:bank.months.find(m=>m.month===field.period)?.pages}:derivation?{aggregationMethod:"financial-normalization-v1",pages:[...new Set(derivation.inputs.map(i=>i.page))]}: {})},field.quote]);
       await db.query(`INSERT INTO facts(id,application_id,key,entity_key,period,value_json,unit,origin,status,evidence_id,model_run_id)
         VALUES($1,$2,$3,$4,$5,$6,$7,'EXTRACTED',$8,$9,$10)`,
-        [randomUUID(),doc.application_id,field.key,doc.application_id,field.period,
-          {schemaVersion:1,value:normalizedValue(field),sourceValue:field.value,sourceUnit:field.unit,confidence:field.confidence},
+        [factId,doc.application_id,field.key,doc.application_id,field.period,
+          {schemaVersion:bank||derivation?2:1,value:normalizedValue(field),sourceValue:bank||derivation?null:field.value,sourceUnit:field.unit,confidence:field.confidence,...(column?{sourceMapping:{method:"comparative-column-v1",periods:column.periods,column:column.periods.indexOf(field.period)+1}}:{}),...(bank?{derivation:{method:bank.method,documentId:doc.id,month:field.period,transactionSequences:bank.months.find(m=>m.month===field.period)?.sequences}}:derivation?{derivation:{method:"financial-normalization-v1",documentId:doc.id,inputs:derivation.inputs.map(i=>({...i,factId:factIds.get(i.key+"/"+i.period)}))}}:{})},
           field.unit==="INR_LAKH"?"INR":field.unit,field.value===null?"UNKNOWN":"REVIEW_REQUIRED",evidenceId,runId]);
+      factIds.set(field.key+"/"+field.period,factId);
     }
     await db.query("UPDATE documents SET extraction_status='PARSED',type=$1,entity=$2,period=$3,issue=NULL,updated_at=now() WHERE id=$4",
       [extraction.docType,extraction.entity,extraction.period,doc.id]);
@@ -108,7 +129,7 @@ export async function processExtractionJob(job: {id:string;lease_token:string;pa
     await db.query(`WITH failed AS (
       UPDATE jobs SET status='MANUAL_REVIEW',last_error='Extraction unavailable or invalid. Check configuration and source evidence.',
       lease_token=NULL,lease_until=NULL WHERE id=$1 AND lease_token=$2 AND status='RUNNING' AND lease_until>now() RETURNING id
-    ) UPDATE documents SET extraction_status='MANUAL_REVIEW',issue='Extraction needs review. Replay recordings or live model configuration may be missing.'
+    ) UPDATE documents SET extraction_status='MANUAL_REVIEW',issue='Extraction needs review. Check source evidence, model configuration and the independently confirmed borrower GSTIN for GST reports.'
       WHERE id=$3 AND extraction_status<>'PARSED' AND EXISTS(SELECT 1 FROM failed)`,[job.id,job.lease_token,documentId??null]);
   } finally { clearInterval(heartbeat); await db.end(); }
 }

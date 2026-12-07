@@ -1,3 +1,4 @@
+import { confirmProfileGstin } from "../../src/domain/applications/gst-identity";
 import { test,expect } from "@playwright/test";
 import { readFile } from "node:fs/promises";
 import { randomUUID } from "node:crypto";
@@ -17,6 +18,7 @@ test("A10 workbench persists reviewed inputs, coalesces jobs and preserves immut
   const admin=await db.user.findUniqueOrThrow({where:{authSubject:"demo-admin"}});
   const analyst=await db.user.findUniqueOrThrow({where:{authSubject:"demo-analyst"}});
   const app=await createCase(admin.id,{requestId:randomUUID(),name:"Shree Electricals"});
+ await confirmProfileGstin(admin.id,app,{expectedVersion:1,requestId:randomUUID(),gstin:"27AAAAA0000A1Z5",source:"Synthetic borrower registration confirmed independently for test."});
   const queue=await jobConnection();
   const drain=async()=>{
     for(let job=await claimFinancialJob(queue);job;job=await claimFinancialJob(queue)) await processFinancialJob(job);
@@ -45,6 +47,19 @@ test("A10 workbench persists reviewed inputs, coalesces jobs and preserves immut
     await page.getByRole("button",{name:"Assign analyst",exact:true}).click();
     await expect.poll(async()=>(await db.applications.findUniqueOrThrow({where:{id:app}})).analyst_id).toBe(analyst.id);
     const facts=await db.facts.findMany({where:{application_id:app,origin:"EXTRACTED"},orderBy:{created_at:"asc"}});
+    const derived=facts.filter(f=>(f.value_json as {derivation?:{method:string}}).derivation?.method==="financial-normalization-v1");
+    expect(derived.length).toBe(12);
+    const ids=new Set(facts.map(f=>f.id));
+    const cogs=derived.find(f=>f.key==="cogs"&&f.period==="FY26")!;
+    const sourceRow=page.locator("#fact-"+cogs.id);
+    await sourceRow.locator("summary").click();
+    await expect(sourceRow.getByText("direct_costs",{exact:false})).toBeVisible();
+    await expect(sourceRow.getByRole("link",{name:"Input source page 5",exact:true})).toBeVisible();
+    await sourceRow.screenshot({path:"/tmp/creditos-financial-computation.png"});
+    for(const fact of derived) {
+      const value=fact.value_json as {sourceValue:null;derivation:{inputs:{factId:string;coefficient:number}[]}};
+      expect(value.sourceValue).toBeNull();expect(value.derivation.inputs.every(i=>ids.has(i.factId))).toBe(true);
+    }
     for(const fact of facts) {
       const version=(await db.applications.findUniqueOrThrow({where:{id:app}})).version;
       await selectFact(analyst.id,app,fact.id,version);
@@ -72,6 +87,7 @@ test("A10 workbench persists reviewed inputs, coalesces jobs and preserves immut
     const complete=await currentFinancials(app);
     expect(complete.snapshot!.result.recommendation.amount).toBe("3000000.00");
     expect(complete.snapshot!.result.forecast.map(f=>f.closing)).toEqual(["200000.00","-1300000.00","-2900000.00","-1200000.00","300000.00","1600000.00"]);
+    expect(complete.snapshot!.result.ratios).toEqual({revenue_growth:"0.14814815",ebitda_margin:"0.07903226",current_ratio:"1.55038760",debt_equity:"1.04395604",interest_coverage:"3.07142857"});
     const snapshotId=complete.snapshot!.id;
     await requestAnalysis(analyst.id,app);await drain();
     expect((await currentFinancials(app)).snapshot!.id).toBe(snapshotId);

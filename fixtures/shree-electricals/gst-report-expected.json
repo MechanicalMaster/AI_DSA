@@ -1,0 +1,135 @@
+{
+  "entity": "Shree Electricals",
+  "gstin": "27AAAAA0000A1Z5",
+  "basis": "taxable_excluding_gst",
+  "years": {
+    "FY25": {
+      "sales_inr": 54000000,
+      "purchases_inr": 44000000,
+      "sales_monthly_inr": [
+        4000000,
+        4200000,
+        4300000,
+        4400000,
+        4500000,
+        4600000,
+        4500000,
+        4600000,
+        4700000,
+        4600000,
+        4700000,
+        4900000
+      ],
+      "purchases_monthly_inr": [
+        3200000,
+        3300000,
+        3400000,
+        3500000,
+        3500000,
+        3700000,
+        3600000,
+        3600000,
+        3700000,
+        3700000,
+        3800000,
+        5000000
+      ],
+      "suppliers": [
+        {
+          "name": "Demo Copper Works",
+          "gstin": "27AAAAA0001A1Z5",
+          "purchase_inr": 12000000
+        },
+        {
+          "name": "Demo Switchgear Supply",
+          "gstin": "27AAAAA0002A1Z5",
+          "purchase_inr": 10000000
+        },
+        {
+          "name": "Demo Cable Industries",
+          "gstin": "27AAAAA0003A1Z5",
+          "purchase_inr": 8000000
+        },
+        {
+          "name": "Demo Circuit Traders",
+          "gstin": "27AAAAA0004A1Z5",
+          "purchase_inr": 6000000
+        },
+        {
+          "name": "Demo Lighting Depot",
+          "gstin": "27AAAAA0005A1Z5",
+          "purchase_inr": 4000000
+        },
+        {
+          "name": "Demo Panel Components",
+          "gstin": "27AAAAA0006A1Z5",
+          "purchase_inr": 4000000
+        }
+      ]
+    },
+    "FY26": {
+      "sales_inr": 67000000,
+      "purchases_inr": 51000000,
+      "sales_monthly_inr": [
+        5000000,
+        5200000,
+        5300000,
+        5500000,
+        5500000,
+        6000000,
+        5800000,
+        5700000,
+        5800000,
+        5600000,
+        5700000,
+        5900000
+      ],
+      "purchases_monthly_inr": [
+        3800000,
+        3900000,
+        4000000,
+        4100000,
+        4100000,
+        4500000,
+        4400000,
+        4400000,
+        4500000,
+        4400000,
+        4400000,
+        4500000
+      ],
+      "suppliers": [
+        {
+          "name": "Demo Switchgear Supply",
+          "gstin": "27AAAAA0002A1Z5",
+          "purchase_inr": 16000000
+        },
+        {
+          "name": "Demo Copper Works",
+          "gstin": "27AAAAA0001A1Z5",
+          "purchase_inr": 13000000
+        },
+        {
+          "name": "Demo Cable Industries",
+          "gstin": "27AAAAA0003A1Z5",
+          "purchase_inr": 9000000
+        },
+        {
+          "name": "Demo Circuit Traders",
+          "gstin": "27AAAAA0004A1Z5",
+          "purchase_inr": 6000000
+        },
+        {
+          "name": "Demo Lighting Depot",
+          "gstin": "27AAAAA0005A1Z5",
+          "purchase_inr": 4000000
+        },
+        {
+          "name": "Demo Panel Components",
+          "gstin": "27AAAAA0006A1Z5",
+          "purchase_inr": 3000000
+        }
+      ]
+    }
+  }
+}

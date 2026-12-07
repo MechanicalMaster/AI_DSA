@@ -1,3 +1,4 @@
+import { confirmProfileGstin } from "../../src/domain/applications/gst-identity";
 import { Page,expect } from "@playwright/test";
 import { readFile } from "node:fs/promises";
 import { randomUUID } from "node:crypto";
@@ -17,6 +18,7 @@ export async function readyCreditCase(page:Page) {
  const db=database(),queue=await jobConnection();
  const admin=await db.user.findUniqueOrThrow({where:{authSubject:"demo-admin"}}),analyst=await db.user.findUniqueOrThrow({where:{authSubject:"demo-analyst"}});
  const id=await createCase(admin.id,{requestId:randomUUID(),name:"Shree Electricals"});
+ await confirmProfileGstin(admin.id,id,{expectedVersion:1,requestId:randomUUID(),gstin:"27AAAAA0000A1Z5",source:"Synthetic borrower registration confirmed independently for test."});
  const state=()=>db.applications.findUniqueOrThrow({where:{id}});
  const drain=async()=>{for(let job=await claimFinancialJob(queue);job;job=await claimFinancialJob(queue))await processFinancialJob(job);};
  try {

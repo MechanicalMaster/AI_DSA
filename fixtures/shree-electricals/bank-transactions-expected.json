@@ -1,0 +1,823 @@
+{
+  "openingBalance": "5000000.00",
+  "transactions": [
+    {
+      "sequence": 1,
+      "date": "2025-04-03",
+      "valueDate": "2025-04-03",
+      "description": "NEFT CR / Demo Buyer 01",
+      "reference": "DEMO20250401",
+      "debit": "0.00",
+      "credit": "1920000.37",
+      "balance": "6920000.37"
+    },
+    {
+      "sequence": 2,
+      "date": "2025-04-05",
+      "valueDate": "2025-04-05",
+      "description": "RTGS DR / Demo Supplier 01",
+      "reference": "DEMO20250402",
+      "debit": "2320000.23",
+      "credit": "0.00",
+      "balance": "4600000.14"
+    },
+    {
+      "sequence": 3,
+      "date": "2025-04-12",
+      "valueDate": "2025-04-12",
+      "description": "NEFT CR / Demo Buyer 02",
+      "reference": "DEMO20250403",
+      "debit": "0.00",
+      "credit": "1680000.19",
+      "balance": "6280000.33"
+    },
+    {
+      "sequence": 4,
+      "date": "2025-04-14",
+      "valueDate": "2025-04-14",
+      "description": "RTGS DR / Demo Supplier 02",
+      "reference": "DEMO20250404",
+      "debit": "2030000.11",
+      "credit": "0.00",
+      "balance": "4250000.22"
+    },
+    {
+      "sequence": 5,
+      "date": "2025-04-21",
+      "valueDate": "2025-04-21",
+      "description": "NEFT CR / Demo Buyer 03",
+      "reference": "DEMO20250405",
+      "debit": "0.00",
+      "credit": "1199999.44",
+      "balance": "5449999.66"
+    },
+    {
+      "sequence": 6,
+      "date": "2025-04-23",
+      "valueDate": "2025-04-23",
+      "description": "RTGS DR / Demo Supplier 03",
+      "reference": "DEMO20250406",
+      "debit": "1449999.66",
+      "credit": "0.00",
+      "balance": "4000000.00"
+    },
+    {
+      "sequence": 7,
+      "date": "2025-05-03",
+      "valueDate": "2025-05-03",
+      "description": "NEFT CR / Demo Buyer 01",
+      "reference": "DEMO20250501",
+      "debit": "0.00",
+      "credit": "1920000.37",
+      "balance": "5920000.37"
+    },
+    {
+      "sequence": 8,
+      "date": "2025-05-05",
+      "valueDate": "2025-05-05",
+      "description": "RTGS DR / Demo Supplier 01",
+      "reference": "DEMO20250502",
+      "debit": "2520000.23",
+      "credit": "0.00",
+      "balance": "3400000.14"
+    },
+    {
+      "sequence": 9,
+      "date": "2025-05-12",
+      "valueDate": "2025-05-12",
+      "description": "NEFT CR / Demo Buyer 02",
+      "reference": "DEMO20250503",
+      "debit": "0.00",
+      "credit": "1680000.19",
+      "balance": "5080000.33"
+    },
+    {
+      "sequence": 10,
+      "date": "2025-05-14",
+      "valueDate": "2025-05-14",
+      "description": "RTGS DR / Demo Supplier 02",
+      "reference": "DEMO20250504",
+      "debit": "2205000.11",
+      "credit": "0.00",
+      "balance": "2875000.22"
+    },
+    {
+      "sequence": 11,
+      "date": "2025-05-21",
+      "valueDate": "2025-05-21",
+      "description": "NEFT CR / Demo Buyer 03",
+      "reference": "DEMO20250505",
+      "debit": "0.00",
+      "credit": "1199999.44",
+      "balance": "4074999.66"
+    },
+    {
+      "sequence": 12,
+      "date": "2025-05-23",
+      "valueDate": "2025-05-23",
+      "description": "RTGS DR / Demo Supplier 03",
+      "reference": "DEMO20250506",
+      "debit": "1574999.66",
+      "credit": "0.00",
+      "balance": "2500000.00"
+    },
+    {
+      "sequence": 13,
+      "date": "2025-06-03",
+      "valueDate": "2025-06-03",
+      "description": "NEFT CR / Demo Buyer 01",
+      "reference": "DEMO20250601",
+      "debit": "0.00",
+      "credit": "1920000.37",
+      "balance": "4420000.37"
+    },
+    {
+      "sequence": 14,
+      "date": "2025-06-05",
+      "valueDate": "2025-06-05",
+      "description": "RTGS DR / Demo Supplier 01",
+      "reference": "DEMO20250602",
+      "debit": "2560000.23",
+      "credit": "0.00",
+      "balance": "1860000.14"
+    },
+    {
+      "sequence": 15,
+      "date": "2025-06-12",
+      "valueDate": "2025-06-12",
+      "description": "NEFT CR / Demo Buyer 02",
+      "reference": "DEMO20250603",
+      "debit": "0.00",
+      "credit": "1680000.19",
+      "balance": "3540000.33"
+    },
+    {
+      "sequence": 16,
+      "date": "2025-06-14",
+      "valueDate": "2025-06-14",
+      "description": "RTGS DR / Demo Supplier 02",
+      "reference": "DEMO20250604",
+      "debit": "2240000.11",
+      "credit": "0.00",
+      "balance": "1300000.22"
+    },
+    {
+      "sequence": 17,
+      "date": "2025-06-21",
+      "valueDate": "2025-06-21",
+      "description": "NEFT CR / Demo Buyer 03",
+      "reference": "DEMO20250605",
+      "debit": "0.00",
+      "credit": "1199999.44",
+      "balance": "2499999.66"
+    },
+    {
+      "sequence": 18,
+      "date": "2025-06-23",
+      "valueDate": "2025-06-23",
+      "description": "RTGS DR / Demo Supplier 03",
+      "reference": "DEMO20250606",
+      "debit": "1599999.66",
+      "credit": "0.00",
+      "balance": "900000.00"
+    },
+    {
+      "sequence": 19,
+      "date": "2025-07-03",
+      "valueDate": "2025-07-03",
+      "description": "NEFT CR / Demo Buyer 01",
+      "reference": "DEMO20250701",
+      "debit": "0.00",
+      "credit": "1920000.37",
+      "balance": "2820000.37"
+    },
+    {
+      "sequence": 20,
+      "date": "2025-07-05",
+      "valueDate": "2025-07-05",
+      "description": "RTGS DR / Demo Supplier 01",
+      "reference": "DEMO20250702",
+      "debit": "1240000.23",
+      "credit": "0.00",
+      "balance": "1580000.14"
+    },
+    {
+      "sequence": 21,
+      "date": "2025-07-12",
+      "valueDate": "2025-07-12",
+      "description": "NEFT CR / Demo Buyer 02",
+      "reference": "DEMO20250703",
+      "debit": "0.00",
+      "credit": "1680000.19",
+      "balance": "3260000.33"
+    },
+    {
+      "sequence": 22,
+      "date": "2025-07-14",
+      "valueDate": "2025-07-14",
+      "description": "RTGS DR / Demo Supplier 02",
+      "reference": "DEMO20250704",
+      "debit": "1085000.11",
+      "credit": "0.00",
+      "balance": "2175000.22"
+    },
+    {
+      "sequence": 23,
+      "date": "2025-07-21",
+      "valueDate": "2025-07-21",
+      "description": "NEFT CR / Demo Buyer 03",
+      "reference": "DEMO20250705",
+      "debit": "0.00",
+      "credit": "1199999.44",
+      "balance": "3374999.66"
+    },
+    {
+      "sequence": 24,
+      "date": "2025-07-23",
+      "valueDate": "2025-07-23",
+      "description": "RTGS DR / Demo Supplier 03",
+      "reference": "DEMO20250706",
+      "debit": "774999.66",
+      "credit": "0.00",
+      "balance": "2600000.00"
+    },
+    {
+      "sequence": 25,
+      "date": "2025-08-03",
+      "valueDate": "2025-08-03",
+      "description": "NEFT CR / Demo Buyer 01",
+      "reference": "DEMO20250801",
+      "debit": "0.00",
+      "credit": "1920000.37",
+      "balance": "4520000.37"
+    },
+    {
+      "sequence": 26,
+      "date": "2025-08-05",
+      "valueDate": "2025-08-05",
+      "description": "RTGS DR / Demo Supplier 01",
+      "reference": "DEMO20250802",
+      "debit": "1320000.23",
+      "credit": "0.00",
+      "balance": "3200000.14"
+    },
+    {
+      "sequence": 27,
+      "date": "2025-08-12",
+      "valueDate": "2025-08-12",
+      "description": "NEFT CR / Demo Buyer 02",
+      "reference": "DEMO20250803",
+      "debit": "0.00",
+      "credit": "1680000.19",
+      "balance": "4880000.33"
+    },
+    {
+      "sequence": 28,
+      "date": "2025-08-14",
+      "valueDate": "2025-08-14",
+      "description": "RTGS DR / Demo Supplier 02",
+      "reference": "DEMO20250804",
+      "debit": "1155000.11",
+      "credit": "0.00",
+      "balance": "3725000.22"
+    },
+    {
+      "sequence": 29,
+      "date": "2025-08-21",
+      "valueDate": "2025-08-21",
+      "description": "NEFT CR / Demo Buyer 03",
+      "reference": "DEMO20250805",
+      "debit": "0.00",
+      "credit": "1199999.44",
+      "balance": "4924999.66"
+    },
+    {
+      "sequence": 30,
+      "date": "2025-08-23",
+      "valueDate": "2025-08-23",
+      "description": "RTGS DR / Demo Supplier 03",
+      "reference": "DEMO20250806",
+      "debit": "824999.66",
+      "credit": "0.00",
+      "balance": "4100000.00"
+    },
+    {
+      "sequence": 31,
+      "date": "2025-09-03",
+      "valueDate": "2025-09-03",
+      "description": "NEFT CR / Demo Buyer 01",
+      "reference": "DEMO20250901",
+      "debit": "0.00",
+      "credit": "2000000.37",
+      "balance": "6100000.37"
+    },
+    {
+      "sequence": 32,
+      "date": "2025-09-05",
+      "valueDate": "2025-09-05",
+      "description": "RTGS DR / Demo Supplier 01",
+      "reference": "DEMO20250902",
+      "debit": "1480000.23",
+      "credit": "0.00",
+      "balance": "4620000.14"
+    },
+    {
+      "sequence": 33,
+      "date": "2025-09-12",
+      "valueDate": "2025-09-12",
+      "description": "NEFT CR / Demo Buyer 02",
+      "reference": "DEMO20250903",
+      "debit": "0.00",
+      "credit": "1750000.19",
+      "balance": "6370000.33"
+    },
+    {
+      "sequence": 34,
+      "date": "2025-09-14",
+      "valueDate": "2025-09-14",
+      "description": "RTGS DR / Demo Supplier 02",
+      "reference": "DEMO20250904",
+      "debit": "1295000.11",
+      "credit": "0.00",
+      "balance": "5075000.22"
+    },
+    {
+      "sequence": 35,
+      "date": "2025-09-21",
+      "valueDate": "2025-09-21",
+      "description": "NEFT CR / Demo Buyer 03",
+      "reference": "DEMO20250905",
+      "debit": "0.00",
+      "credit": "1249999.44",
+      "balance": "6324999.66"
+    },
+    {
+      "sequence": 36,
+      "date": "2025-09-23",
+      "valueDate": "2025-09-23",
+      "description": "RTGS DR / Demo Supplier 03",
+      "reference": "DEMO20250906",
+      "debit": "924999.66",
+      "credit": "0.00",
+      "balance": "5400000.00"
+    },
+    {
+      "sequence": 37,
+      "date": "2025-10-03",
+      "valueDate": "2025-10-03",
+      "description": "NEFT CR / Demo Buyer 01",
+      "reference": "DEMO20251001",
+      "debit": "0.00",
+      "credit": "1800000.37",
+      "balance": "7200000.37"
+    },
+    {
+      "sequence": 38,
+      "date": "2025-10-05",
+      "valueDate": "2025-10-05",
+      "description": "RTGS DR / Demo Supplier 01",
+      "reference": "DEMO20251002",
+      "debit": "2080000.23",
+      "credit": "0.00",
+      "balance": "5120000.14"
+    },
+    {
+      "sequence": 39,
+      "date": "2025-10-12",
+      "valueDate": "2025-10-12",
+      "description": "NEFT CR / Demo Buyer 02",
+      "reference": "DEMO20251003",
+      "debit": "0.00",
+      "credit": "1575000.19",
+      "balance": "6695000.33"
+    },
+    {
+      "sequence": 40,
+      "date": "2025-10-14",
+      "valueDate": "2025-10-14",
+      "description": "RTGS DR / Demo Supplier 02",
+      "reference": "DEMO20251004",
+      "debit": "1820000.11",
+      "credit": "0.00",
+      "balance": "4875000.22"
+    },
+    {
+      "sequence": 41,
+      "date": "2025-10-21",
+      "valueDate": "2025-10-21",
+      "description": "NEFT CR / Demo Buyer 03",
+      "reference": "DEMO20251005",
+      "debit": "0.00",
+      "credit": "1124999.44",
+      "balance": "5999999.66"
+    },
+    {
+      "sequence": 42,
+      "date": "2025-10-23",
+      "valueDate": "2025-10-23",
+      "description": "RTGS DR / Demo Supplier 03",
+      "reference": "DEMO20251006",
+      "debit": "1299999.66",
+      "credit": "0.00",
+      "balance": "4700000.00"
+    },
+    {
+      "sequence": 43,
+      "date": "2025-11-03",
+      "valueDate": "2025-11-03",
+      "description": "NEFT CR / Demo Buyer 01",
+      "reference": "DEMO20251101",
+      "debit": "0.00",
+      "credit": "1720000.37",
+      "balance": "6420000.37"
+    },
+    {
+      "sequence": 44,
+      "date": "2025-11-05",
+      "valueDate": "2025-11-05",
+      "description": "RTGS DR / Demo Supplier 01",
+      "reference": "DEMO20251102",
+      "debit": "2000000.23",
+      "credit": "0.00",
+      "balance": "4420000.14"
+    },
+    {
+      "sequence": 45,
+      "date": "2025-11-12",
+      "valueDate": "2025-11-12",
+      "description": "NEFT CR / Demo Buyer 02",
+      "reference": "DEMO20251103",
+      "debit": "0.00",
+      "credit": "1505000.19",
+      "balance": "5925000.33"
+    },
+    {
+      "sequence": 46,
+      "date": "2025-11-14",
+      "valueDate": "2025-11-14",
+      "description": "RTGS DR / Demo Supplier 02",
+      "reference": "DEMO20251104",
+      "debit": "1750000.11",
+      "credit": "0.00",
+      "balance": "4175000.22"
+    },
+    {
+      "sequence": 47,
+      "date": "2025-11-21",
+      "valueDate": "2025-11-21",
+      "description": "NEFT CR / Demo Buyer 03",
+      "reference": "DEMO20251105",
+      "debit": "0.00",
+      "credit": "1074999.44",
+      "balance": "5249999.66"
+    },
+    {
+      "sequence": 48,
+      "date": "2025-11-23",
+      "valueDate": "2025-11-23",
+      "description": "RTGS DR / Demo Supplier 03",
+      "reference": "DEMO20251106",
+      "debit": "1249999.66",
+      "credit": "0.00",
+      "balance": "4000000.00"
+    },
+    {
+      "sequence": 49,
+      "date": "2025-12-03",
+      "valueDate": "2025-12-03",
+      "description": "NEFT CR / Demo Buyer 01",
+      "reference": "DEMO20251201",
+      "debit": "0.00",
+      "credit": "1640000.37",
+      "balance": "5640000.37"
+    },
+    {
+      "sequence": 50,
+      "date": "2025-12-05",
+      "valueDate": "2025-12-05",
+      "description": "RTGS DR / Demo Supplier 01",
+      "reference": "DEMO20251202",
+      "debit": "1920000.23",
+      "credit": "0.00",
+      "balance": "3720000.14"
+    },
+    {
+      "sequence": 51,
+      "date": "2025-12-12",
+      "valueDate": "2025-12-12",
+      "description": "NEFT CR / Demo Buyer 02",
+      "reference": "DEMO20251203",
+      "debit": "0.00",
+      "credit": "1435000.19",
+      "balance": "5155000.33"
+    },
+    {
+      "sequence": 52,
+      "date": "2025-12-14",
+      "valueDate": "2025-12-14",
+      "description": "RTGS DR / Demo Supplier 02",
+      "reference": "DEMO20251204",
+      "debit": "1680000.11",
+      "credit": "0.00",
+      "balance": "3475000.22"
+    },
+    {
+      "sequence": 53,
+      "date": "2025-12-21",
+      "valueDate": "2025-12-21",
+      "description": "NEFT CR / Demo Buyer 03",
+      "reference": "DEMO20251205",
+      "debit": "0.00",
+      "credit": "1024999.44",
+      "balance": "4499999.66"
+    },
+    {
+      "sequence": 54,
+      "date": "2025-12-23",
+      "valueDate": "2025-12-23",
+      "description": "RTGS DR / Demo Supplier 03",
+      "reference": "DEMO20251206",
+      "debit": "1199999.66",
+      "credit": "0.00",
+      "balance": "3300000.00"
+    },
+    {
+      "sequence": 55,
+      "date": "2026-01-03",
+      "valueDate": "2026-01-03",
+      "description": "NEFT CR / Demo Buyer 01",
+      "reference": "DEMO20260101",
+      "debit": "0.00",
+      "credit": "2320000.37",
+      "balance": "5620000.37"
+    },
+    {
+      "sequence": 56,
+      "date": "2026-01-05",
+      "valueDate": "2026-01-05",
+      "description": "RTGS DR / Demo Supplier 01",
+      "reference": "DEMO20260102",
+      "debit": "2600000.23",
+      "credit": "0.00",
+      "balance": "3020000.14"
+    },
+    {
+      "sequence": 57,
+      "date": "2026-01-12",
+      "valueDate": "2026-01-12",
+      "description": "NEFT CR / Demo Buyer 02",
+      "reference": "DEMO20260103",
+      "debit": "0.00",
+      "credit": "2030000.19",
+      "balance": "5050000.33"
+    },
+    {
+      "sequence": 58,
+      "date": "2026-01-14",
+      "valueDate": "2026-01-14",
+      "description": "RTGS DR / Demo Supplier 02",
+      "reference": "DEMO20260104",
+      "debit": "2275000.11",
+      "credit": "0.00",
+      "balance": "2775000.22"
+    },
+    {
+      "sequence": 59,
+      "date": "2026-01-21",
+      "valueDate": "2026-01-21",
+      "description": "NEFT CR / Demo Buyer 03",
+      "reference": "DEMO20260105",
+      "debit": "0.00",
+      "credit": "1449999.44",
+      "balance": "4224999.66"
+    },
+    {
+      "sequence": 60,
+      "date": "2026-01-23",
+      "valueDate": "2026-01-23",
+      "description": "RTGS DR / Demo Supplier 03",
+      "reference": "DEMO20260106",
+      "debit": "1624999.66",
+      "credit": "0.00",
+      "balance": "2600000.00"
+    },
+    {
+      "sequence": 61,
+      "date": "2026-02-03",
+      "valueDate": "2026-02-03",
+      "description": "NEFT CR / Demo Buyer 01",
+      "reference": "DEMO20260201",
+      "debit": "0.00",
+      "credit": "2400000.37",
+      "balance": "5000000.37"
+    },
+    {
+      "sequence": 62,
+      "date": "2026-02-05",
+      "valueDate": "2026-02-05",
+      "description": "RTGS DR / Demo Supplier 01",
+      "reference": "DEMO20260202",
+      "debit": "2680000.23",
+      "credit": "0.00",
+      "balance": "2320000.14"
+    },
+    {
+      "sequence": 63,
+      "date": "2026-02-12",
+      "valueDate": "2026-02-12",
+      "description": "NEFT CR / Demo Buyer 02",
+      "reference": "DEMO20260203",
+      "debit": "0.00",
+      "credit": "2100000.19",
+      "balance": "4420000.33"
+    },
+    {
+      "sequence": 64,
+      "date": "2026-02-14",
+      "valueDate": "2026-02-14",
+      "description": "RTGS DR / Demo Supplier 02",
+      "reference": "DEMO20260204",
+      "debit": "2345000.11",
+      "credit": "0.00",
+      "balance": "2075000.22"
+    },
+    {
+      "sequence": 65,
+      "date": "2026-02-21",
+      "valueDate": "2026-02-21",
+      "description": "NEFT CR / Demo Buyer 03",
+      "reference": "DEMO20260205",
+      "debit": "0.00",
+      "credit": "1499999.44",
+      "balance": "3574999.66"
+    },
+    {
+      "sequence": 66,
+      "date": "2026-02-23",
+      "valueDate": "2026-02-23",
+      "description": "RTGS DR / Demo Supplier 03",
+      "reference": "DEMO20260206",
+      "debit": "1674999.66",
+      "credit": "0.00",
+      "balance": "1900000.00"
+    },
+    {
+      "sequence": 67,
+      "date": "2026-03-03",
+      "valueDate": "2026-03-03",
+      "description": "NEFT CR / Demo Buyer 01",
+      "reference": "DEMO20260301",
+      "debit": "0.00",
+      "credit": "2480000.37",
+      "balance": "4380000.37"
+    },
+    {
+      "sequence": 68,
+      "date": "2026-03-05",
+      "valueDate": "2026-03-05",
+      "description": "RTGS DR / Demo Supplier 01",
+      "reference": "DEMO20260302",
+      "debit": "2760000.23",
+      "credit": "0.00",
+      "balance": "1620000.14"
+    },
+    {
+      "sequence": 69,
+      "date": "2026-03-12",
+      "valueDate": "2026-03-12",
+      "description": "NEFT CR / Demo Buyer 02",
+      "reference": "DEMO20260303",
+      "debit": "0.00",
+      "credit": "2170000.19",
+      "balance": "3790000.33"
+    },
+    {
+      "sequence": 70,
+      "date": "2026-03-14",
+      "valueDate": "2026-03-14",
+      "description": "RTGS DR / Demo Supplier 02",
+      "reference": "DEMO20260304",
+      "debit": "2415000.11",
+      "credit": "0.00",
+      "balance": "1375000.22"
+    },
+    {
+      "sequence": 71,
+      "date": "2026-03-21",
+      "valueDate": "2026-03-21",
+      "description": "NEFT CR / Demo Buyer 03",
+      "reference": "DEMO20260305",
+      "debit": "0.00",
+      "credit": "1549999.44",
+      "balance": "2924999.66"
+    },
+    {
+      "sequence": 72,
+      "date": "2026-03-23",
+      "valueDate": "2026-03-23",
+      "description": "RTGS DR / Demo Supplier 03",
+      "reference": "DEMO20260306",
+      "debit": "1724999.66",
+      "credit": "0.00",
+      "balance": "1200000.00"
+    }
+  ],
+  "months": [
+    {
+      "month": "2025-04",
+      "opening": "5000000.00",
+      "credits": "4800000.00",
+      "debits": "5800000.00",
+      "closing": "4000000.00",
+      "transactionCount": 6
+    },
+    {
+      "month": "2025-05",
+      "opening": "4000000.00",
+      "credits": "4800000.00",
+      "debits": "6300000.00",
+      "closing": "2500000.00",
+      "transactionCount": 6
+    },
+    {
+      "month": "2025-06",
+      "opening": "2500000.00",
+      "credits": "4800000.00",
+      "debits": "6400000.00",
+      "closing": "900000.00",
+      "transactionCount": 6
+    },
+    {
+      "month": "2025-07",
+      "opening": "900000.00",
+      "credits": "4800000.00",
+      "debits": "3100000.00",
+      "closing": "2600000.00",
+      "transactionCount": 6
+    },
+    {
+      "month": "2025-08",
+      "opening": "2600000.00",
+      "credits": "4800000.00",
+      "debits": "3300000.00",
+      "closing": "4100000.00",
+      "transactionCount": 6
+    },
+    {
+      "month": "2025-09",
+      "opening": "4100000.00",
+      "credits": "5000000.00",
+      "debits": "3700000.00",
+      "closing": "5400000.00",
+      "transactionCount": 6
+    },
+    {
+      "month": "2025-10",
+      "opening": "5400000.00",
+      "credits": "4500000.00",
+      "debits": "5200000.00",
+      "closing": "4700000.00",
+      "transactionCount": 6
+    },
+    {
+      "month": "2025-11",
+      "opening": "4700000.00",
+      "credits": "4300000.00",
+      "debits": "5000000.00",
+      "closing": "4000000.00",
+      "transactionCount": 6
+    },
+    {
+      "month": "2025-12",
+      "opening": "4000000.00",
+      "credits": "4100000.00",
+      "debits": "4800000.00",
+      "closing": "3300000.00",
+      "transactionCount": 6
+    },
+    {
+      "month": "2026-01",
+      "opening": "3300000.00",
+      "credits": "5800000.00",
+      "debits": "6500000.00",
+      "closing": "2600000.00",
+      "transactionCount": 6
+    },
+    {
+      "month": "2026-02",
+      "opening": "2600000.00",
+      "credits": "6000000.00",
+      "debits": "6700000.00",
+      "closing": "1900000.00",
+      "transactionCount": 6
+    },
+    {
+      "month": "2026-03",
+      "opening": "1900000.00",
+      "credits": "6200000.00",
+      "debits": "6900000.00",
+      "closing": "1200000.00",
+      "transactionCount": 6
+    }
+  ]
+}

@@ -1,3 +1,4 @@
+import { gstIdentityReady } from "../applications/gst-identity";
 import pg from "pg";
 import { randomUUID } from "node:crypto";
 import { Prisma } from "../../generated/prisma/client";
@@ -99,6 +100,7 @@ export async function resolveQuery(actorId:string,queryId:string,raw:unknown) {
 }
 
 export async function requireCurrentApproval(db:pg.Client,applicationId:string,kind:"CREDIT"|"CAM",snapshotHash:string) {
+  if(!await gstIdentityReady(db,applicationId)) throw new WorkflowError(422,"Current borrower GSTIN and GST Entity Profile match required.");
   const approval=(await db.query(`SELECT p.* FROM approvals p JOIN applications a ON a.id=p.application_id
     WHERE p.application_id=$1 AND p.kind=$2 AND p.snapshot_hash=$3 AND p.status='ACTIVE'
     AND p.input_version=a.material_version AND
