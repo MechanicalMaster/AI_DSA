@@ -22,7 +22,7 @@ A compact financial operations workspace with the navigation discipline of Linea
 | Build integration | Follow the installed Next.js CSS guide: Turbopack-compatible Tailwind loader for the current build pipeline. Validate the supported integration before adopting generic PostCSS instructions; no Next.js upgrade is part of UX. |
 | Components | Locally owned shadcn/ui primitives, added selectively under `src/components/ui`; no separate hosted UI service. |
 | Icons | Named `lucide-react` imports, generally 16px, 1.5–2px stroke. Decorative icons are aria-hidden. |
-| Typography | Geist Sans, locally bundled/self-hosted through Next.js font support; system-ui fallback. Geist Mono only for technical identifiers when needed. No runtime external font request. |
+| Typography | Geist Sans, locally bundled/self-hosted through Next.js font support; system-ui fallback. Geist Mono for operational captions and technical identifiers. No runtime external font request. |
 | Composition | Shared server-rendered shell and presentation components; small client boundaries for existing interactive forms/disclosures. |
 | Charts | No charts required for the first pass. If later useful, show only actual persisted data with an equivalent table; no invented trends. |
 | PDF | Existing standalone CAM/placeholder renderers and approved artifact hashes are outside the styling migration. |
@@ -35,18 +35,18 @@ Implement semantic tokens; components must not invent individual colors or spaci
 
 | Token | Value | Role |
 |---|---|---|
-| `background` | `#F6F8FB` | Workspace canvas |
+| `background` | `#F5F7FB` | Workspace canvas |
 | `surface` | `#FFFFFF` | Cards, menus, forms |
 | `surface-muted` | `#F1F5F9` | Table headers, inset areas |
 | `sidebar` | `#F8FAFC` | Persistent staff navigation |
-| `foreground` | `#0F172A` | Primary text |
-| `muted-foreground` | `#475569` | Secondary text, labels |
-| `border` | `#E2E8F0` | Noninteractive surface separation |
-| `control-border` | `#475569` | Controls requiring a distinct boundary |
-| `primary` | `#183153` | Navy primary button and emphasis |
+| `foreground` | `#10284D` | Primary text |
+| `muted-foreground` | `#52647E` | Secondary text, labels |
+| `border` | `#DCE3ED` | Noninteractive surface separation |
+| `control-border` | `#7C8CA3` | Controls requiring a distinct boundary |
+| `primary` | `#154586` | Navy primary button and emphasis |
 | `primary-foreground` | `#FFFFFF` | Text on navy |
-| `active-surface` | `#E8EDF5` | Active navigation/tabs |
-| `link` / `focus-ring` | `#2563EB` | Links and keyboard focus |
+| `active-surface` | `#EDF4FF` | Active navigation/tabs |
+| `link` / `focus-ring` | `#1760C2` | Links and keyboard focus |
 | `success` / surface | `#166534` / `#DCFCE7` | Verified successful operation |
 | `warning` / surface | `#92400E` / `#FEF3C7` | Review, stale or blocked state |
 | `danger` / surface | `#B91C1C` / `#FEE2E2` | Rejection, failure or destructive action |
@@ -57,12 +57,12 @@ Automated WCAG A/AA contrast checks and keyboard/reflow checks are part of `test
 ### Type and density
 
 - Body: 14px / 20px, weight 400. Secondary labels: 12px / 16px, weight 500; avoid lower sizes for required reading.
-- Main page title: 24–28px / 32px, weight 600. Section heading: 16px / 24px, weight 600.
+- Main page title: 25–30px / 36px, weight 600. Section heading: 16px / 24px, weight 600.
 - Key financial amount: 24px / 32px, weight 600; tabular numerals. Supporting amount: 14px / 20px.
 - Spacing: 4, 8, 12, 16, 24, 32px. Staff page padding 24px, reduced to 16px on narrow screens.
 - Staff controls: 36px height by default; table rows approximately 40px, expanding for meaningful wrapped content.
 - Borrower controls: at least 44px touch targets; labels remain visible above fields.
-- Radius: 6px controls, 8px cards, 10px dialogs. Subtle shadow only for overlays/elevation, not every card.
+- Radius: 10–12px controls, 16px cards, 18–22px framed navigation/auth surfaces. Restrained shadows distinguish main panels; nested records use borders without added elevation.
 - Horizontal rules and alignment establish hierarchy; avoid excessive nested cards.
 
 ### Financial formatting
@@ -177,3 +177,9 @@ The staff sidebar uses a nonmodal disclosure at compact widths with `aria-expand
 Financial cards use the existing current/pinned saved snapshot. The application metadata fallback is labelled separately and is used only when no saved snapshot exists. Exact decimal strings are grouped without conversion to floating-point numbers. Document badges distinguish scan/extraction states from a source-hash-bound analyst review. Open recorded tasks, unresolved findings and actual events populate the work rail.
 
 No database, domain, adapter, worker, authentication or HTTP contract changes are part of this phase. No PDF renderer changes are included. The full verification record is in [VS-01-UX.md](VS-01-UX.md).
+
+## Predixion visual refinement — 7 December 2026
+
+The supplied Predixion screenshot is a visual reference, not a source of product functionality or claims. Refresh the existing screens with deep navy `#10284D`, action blue `#154586`, link blue `#1760C2`, pale blue active pills, opaque white cards, subtle grid/blue ambient canvas, larger corner radii and restrained elevation. Retain Geist Sans, add locally bundled Geist Mono for uppercase operational captions/identifiers. Controls retain at least 3:1 boundaries and visible focus; normal text retains AA contrast.
+
+Keep the compact sidebar, give the top navigation a framed white surface, use rounded active tabs and financial summary accents, and bring tables/forms into the same system. Invitation is the first detailed example: compact compose panel beside actual invitation/delivery history at desktop widths, stacked on mobile; shorter resizable consent text area and quieter secondary revoke actions. Do not add the reference website's decorative calls, charts, scoring, cross-sell/collection tabs or unimplemented capabilities. No API, authorization, validation, database, email or voice changes are in scope. Run the full regression and existing accessibility/reflow checks after the presentation batch and visually inspect desktop/mobile screens.

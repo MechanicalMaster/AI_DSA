@@ -1,4 +1,6 @@
-import { CaseContext } from "../../../../components/case-workspace";
+import { PageHeader } from "../../../../components/page-header";
+import { Mail, Send, History } from "lucide-react";
+import { CaseContext, StatusBadge } from "../../../../components/case-workspace";
 import { cookies } from "next/headers";
 import { notFound, redirect } from "next/navigation";
 import { staffFromTicket } from "../../../../server/staff";
@@ -42,17 +44,14 @@ export default async function InviteAdmin({
           name={app.borrowers.display_name}
           state={app.state}
         />
-        <a href={"/applications/" + app.id}>Application detail</a>
-        <h1>Borrower invitation</h1>
-        <p>
-          {app.borrowers.display_name} · {app.state}
-        </p>
-        <p>
-          Manual synthetic-case invitation. Confirm the consenting test
-          participant's email and permission before queuing. Reissuing revokes
-          all previous links and borrower sessions for this case.
-        </p>
-        {["DRAFT", "ONBOARDING", "COLLECTING"].includes(app.state) && (
+        <PageHeader title="Borrower invitation" description="Give your borrower secure access to complete their application.">
+          <a className="secondary-action" href={"/applications/" + app.id}>Application detail</a>
+        </PageHeader>
+        <div className="invitation-columns">
+        <section className="workspace-panel invitation-compose">
+          <div className="panel-heading"><span className="panel-icon"><Send size={19} aria-hidden="true" /></span><div><p className="eyebrow">BORROWER ACCESS</p><h2>Create an invitation</h2></div></div>
+          <p className="page-description">Confirm the participant's email and permission before sending. A new invitation replaces previous links and borrower sessions for this case.</p>
+        {["DRAFT", "ONBOARDING", "COLLECTING"].includes(app.state) ? (
           <Command
             path={"/api/applications/" + app.id + "/invitations"}
             body={{ expectedVersion: app.version }}
@@ -78,28 +77,30 @@ export default async function InviteAdmin({
               },
             ]}
           />
-        )}
+        ) : <p>Invitations are available while this case is open for onboarding.</p>}
+        </section>
+        <div className="invitation-records">
         <section className="workspace-panel">
-          <h2>Invitation history</h2>
+          <div className="panel-heading"><History size={19} aria-hidden="true" /><h2>Invitation history</h2><span className="count-label">{invites.length}</span></div>
+          {!invites.length && <p className="empty-caption">No invitations yet. Create one to give the borrower access.</p>}
           {invites.map((i) => (
-            <section key={i.id}>
-              <p>
-                {i.email} ·{" "}
-                {i.revoked_at ? "Revoked" : i.unexpired ? "Active" : "Expired"}{" "}
-                · Expires {i.expires_at.toISOString()}
-              </p>
+            <section className="invitation-record" key={i.id}>
+              <div className="invitation-record-heading"><strong>{i.email}</strong><StatusBadge value={i.revoked_at ? "REVOKED" : i.unexpired ? "ONBOARDING" : "UNKNOWN"} label={i.revoked_at ? "Revoked" : i.unexpired ? "Active" : "Expired"} /></div>
+              <p className="record-caption">Expires <time dateTime={i.expires_at.toISOString()}>{new Intl.DateTimeFormat("en-IN", {dateStyle:"medium",timeStyle:"short",timeZone:"Asia/Kolkata"}).format(i.expires_at)} IST</time></p>
               {!i.revoked_at && (
                 <Command
                   path={"/api/invitations/" + i.id + "/revoke"}
                   body={{ expectedVersion: app.version }}
                   label="Revoke invitation and sessions"
+                  variant="outline"
                 />
               )}
             </section>
           ))}
         </section>
         <section className="workspace-panel">
-          <h2>Mail delivery</h2>
+          <div className="panel-heading"><Mail size={19} aria-hidden="true" /><h2>Mail delivery</h2></div>
+          {!mail.length && <p className="empty-caption">Email activity will appear here after an invitation is created.</p>}
           <p>
             {process.env.MODE === "live"
               ? "Live provider delivery"
@@ -118,11 +119,9 @@ export default async function InviteAdmin({
               ? authBodySchema.parse(openMail(m.id, m.encrypted_body))
               : null;
             return (
-              <section key={m.id}>
-                <p>
-                  {m.kind} · {m.status} ·{" "}
-                  {m.provider_message_id ?? "Awaiting provider"}
-                </p>
+              <section className="mail-record" key={m.id}>
+                <div className="invitation-record-heading"><span className="eyebrow">{m.kind}</span><StatusBadge value={m.status} /></div>
+                <p className="delivery-reference">{m.provider_message_id ?? "Awaiting provider"}</p>
                 <p>{m.issue}</p>
                 {body?.kind === "INVITATION" && (
                   <p>
@@ -140,7 +139,9 @@ export default async function InviteAdmin({
             );
           })}
         </section>
-        <p>
+        </div>
+        </div>
+        <p className="supporting-link">
           <a href={"/applications/" + app.id + "/invitation"}>
             Refresh invitations and mail
           </a>

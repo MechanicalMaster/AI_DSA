@@ -149,6 +149,9 @@ export function CaseNavigation({ id }: { id: string }) {
           {label}
         </a>
       ))}
+      {path === root + "/invitation" && (
+        <a href={root + "/invitation"} aria-current="page">Invitation</a>
+      )}
     </nav>
   );
 }

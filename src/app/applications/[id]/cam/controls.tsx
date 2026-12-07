@@ -6,10 +6,12 @@ export function Command({
   body,
   label,
   fields,
+  variant = "default",
 }: {
   path: string;
   body: Record<string, unknown>;
   label: string;
+  variant?: "default" | "outline";
   fields?: {
     key: string;
     label: string;
@@ -22,6 +24,7 @@ export function Command({
     [busy, setBusy] = useState(false);
   return (
     <form
+      className={fields?.length ? "command-form" : "command-form command-inline"}
       onSubmit={async (e) => {
         e.preventDefault();
         setBusy(true);
@@ -69,7 +72,7 @@ export function Command({
                     name={f.key}
                     defaultValue={f.value}
                     required
-                    rows={8}
+                    rows={4}
                     style={{ width: "100%" }}
                   />
                 ) : (
@@ -85,7 +88,7 @@ export function Command({
           </label>
         </p>
       ))}
-      <Button disabled={busy}>{busy ? "Working…" : label}</Button>
+      <Button variant={variant} disabled={busy}>{busy ? "Working…" : label}</Button>
       {message && <p role="alert">{message}</p>}
     </form>
   );
