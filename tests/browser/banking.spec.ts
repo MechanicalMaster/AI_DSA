@@ -28,7 +28,7 @@ test("transaction banking persists one audit trail and displays monthly totals t
   expect(await db.fact_selections.count({where:{application_id:c.id}})).toBe(0);
   await expect(queue.query("UPDATE bank_statement_extractions SET source_hash='tampered' WHERE document_id=$1",[doc.id])).rejects.toThrow("Immutable history");
   await context.addCookies([{name:"borrower",value:c.token,url:"http://127.0.0.1:3319",httpOnly:true,sameSite:"Lax"}]);
-  await page.goto("/borrower");const borrowerTable=page.getByRole("region",{name:"Aggregated banking values"});
+  await page.goto("/borrower");await page.getByText("View monthly bank totals",{exact:true}).click();const borrowerTable=page.getByRole("region",{name:"Aggregated banking values"});
   await expect(borrowerTable.getByRole("heading",{name:"Monthly bank aggregation"})).toBeVisible();await expect(borrowerTable.getByRole("row").filter({hasText:"2025-04"})).toContainText("4,800,000.00");
   await page.goto("/");await page.getByLabel("Password").fill(process.env.ADMIN_PASSWORD!);await page.getByRole("button",{name:"Sign in"}).click();await expect(page.getByText("Signed in as Admin.")).toBeVisible();
   await page.goto("/applications/"+c.id);await expect(page.getByRole("region",{name:"Aggregated banking values"})).toContainText("2026-03");

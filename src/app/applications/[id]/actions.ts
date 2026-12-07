@@ -65,3 +65,12 @@ export async function confirmGstin(form:FormData) {
   revalidatePath("/applications/"+appId);
   redirect("/applications/"+appId+"#borrower-identity");
 }
+
+export async function retryDocumentInspection(form:FormData) {
+ const appId=z.uuid().parse(form.get("applicationId"));
+ const staff=await staffFromTicket((await cookies()).get("staff")?.value);if(!staff)redirect("/");
+ const { retryInspection }=await import("../../../domain/documents/retry-inspection");
+ try{await retryInspection(staff.id,appId,{documentId:String(form.get("documentId")),expectedVersion:Number(form.get("expectedVersion")),requestId:String(form.get("requestId"))});}
+ catch{redirect("/applications/"+appId+"?review=failed#documents");}
+ revalidatePath("/applications/"+appId);redirect("/applications/"+appId+"#documents");
+}

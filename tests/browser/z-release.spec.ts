@@ -198,13 +198,7 @@ test("fresh web-demo lead to approved CAM replay submission keeps one case witho
         .click();
     }
     await borrower.getByLabel("Funding purpose").selectOption("Inventory");
-    await borrower.getByRole("button", { name: "Review my answer" }).click();
-    await expect(
-      borrower.getByText("Please confirm your answer: Inventory"),
-    ).toBeVisible();
-    await borrower
-      .getByRole("button", { name: "Confirm my answer", exact: true })
-      .click();
+    await borrower.getByRole("button", { name: "Save and continue", exact:true }).click();
     for (const value of ["3000000.00", "5000000.00", "4500000.00"])
       await borrower
         .getByRole("button", {
@@ -213,8 +207,7 @@ test("fresh web-demo lead to approved CAM replay submission keeps one case witho
         })
         .click();
     await borrower.getByLabel("Business GSTIN").fill("27AAAAA0000A1Z5");
-    await borrower.getByRole("button",{name:"Review my answer"}).click();
-    await borrower.getByRole("button",{name:"Confirm my answer",exact:true}).click();
+    await borrower.getByRole("button",{name:"Save and continue",exact:true}).click();
     await expect(
       borrower.getByText("8 of 8 business fields confirmed", { exact: false }),
     ).toBeVisible();

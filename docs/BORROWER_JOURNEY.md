@@ -4,7 +4,7 @@
 
 An admin creates a consented invitation, or qualifies a lead by voice and explicitly creates its consented invitation. The borrower opens that private email link, requests an OTP, enters it and gives onboarding consent. Successful verification redirects to `/borrower` on the same public host.
 
-The borrower portal asks for the next missing/unconfirmed business detail and provides the document checklist. Confirm submitted answers and upload financial statements, bank statement and GST summary. Persisted progress belongs to the same application. Analyst evidence/financial/credit review follows; completing borrower questions does not approve or submit a loan.
+The borrower portal asks for the next missing/unconfirmed business detail and provides the document checklist. Save typed answers once, explicitly confirm document-prefilled values, and upload financial statements, bank statement and GST report. Persisted progress belongs to the same application. Analyst evidence/financial/credit review follows; completing borrower questions does not approve or submit a loan.
 
 ## Leave and resume
 
@@ -27,3 +27,10 @@ New invitation and OTP messages include branded HTML plus a plain-text fallback,
 Verification: fixture, typecheck, production build and all 78 regression tests passed (41 unit + 37 browser/integration), including borrower close/reopen resume, OTP expiry/revocation, recipient binding and zero-network replay. Evidence: `.private/release/2026-12-07T04-04-38.792Z/report.json`. Focused template/adapter tests and a production rebuild also passed after shortening the mobile email button label. HTML previews at 390px and 720px were visually reviewed with no horizontal overflow. No test email, new invitation or voice call was initiated to demonstrate the templates.
 
 The GST report extension adds an eighth independently confirmed business field: GSTIN. Enter it from the borrower’s registration record before uploading GST. Staff can also confirm it in Application overview → Borrower identity with a separate confirmation source. A missing or mismatched GSTIN routes the report to manual review; after correction use Retry extraction. See [GST report extension](GST_REPORT.md).
+
+
+## Borrower screen refresh (7 December)
+
+The portal now groups Business details, Documents and Review & send. Saved answers have human labels and editable immutable revisions before handoff. Document statuses distinguish processing delays from invalid files. After all eight current answers and all three document types finish processing, the borrower attests to the information and clicks Send for analyst review. This creates an ASSESSING handoff and an analyst task/receipt; it does not grant credit approval. Existing case review and approval gates remain unchanged.
+
+Borrower voice is separate from lead qualification: open Talk through your application on the current typed question (or Edit on a saved answer before handoff), select English/Hindi, accept audio-processing consent, Hear question if the device supports speech playback, then Record answer / Stop and transcribe. Review or correct the transcription and click Save and continue. No facts are automatically saved by speech recognition. OpenAI processes a bounded audio recording using VOICE_TRANSCRIBE_MODEL (default gpt-4o-mini-transcribe) and the existing server-only LLM_API_KEY. Device speech voices may vary; typing remains available. No raw audio is retained by CreditOS. This is guided turn-by-turn onboarding, not a continuous lead qualification call. See [borrower UX acceptance and operations](BORROWER_UX.md).

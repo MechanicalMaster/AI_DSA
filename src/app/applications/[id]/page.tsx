@@ -23,7 +23,7 @@ import { staffFromTicket } from "../../../server/staff";
 import { visibleCase } from "../../../domain/applications/cases";
 
 import { database } from "../../../server/db";
-import { chooseFact, assignAnalyst, retryExtraction, confirmGstin } from "./actions";
+import { chooseFact, assignAnalyst, retryExtraction, retryDocumentInspection, confirmGstin } from "./actions";
 import { Upload } from "./upload";
 
 export default async function CaseDetail({
@@ -369,6 +369,13 @@ export default async function CaseDetail({
                             <button>Retry extraction</button>
                           </form>
                         )}
+                      {document.status==="MANUAL_REVIEW"&&/Inspection unavailable|Scan attempts exhausted/i.test(document.issue??"")&&<form action={retryDocumentInspection}>
+                        <input type="hidden" name="applicationId" value={app.id}/>
+                        <input type="hidden" name="documentId" value={document.id}/>
+                        <input type="hidden" name="expectedVersion" value={app.version}/>
+                        <input type="hidden" name="requestId" value={crypto.randomUUID()}/>
+                        <button>Retry security checks</button>
+                      </form>}
                       {document.issue && <p>{document.issue}</p>}
                       {document.status === "QUARANTINED" && (
                         <p>

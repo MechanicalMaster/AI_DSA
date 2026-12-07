@@ -22,9 +22,9 @@ test("A07 document-first confirmation, adaptive questions, immutable declaration
   await page.getByRole("button",{name:"Confirm document value Proprietorship"}).click();await expect(page.getByRole("heading",{name:"How many complete years",exact:false})).toBeVisible();
   for(const value of ["8","Electrical goods dealer"]) {await page.getByRole("button",{name:"Confirm document value "+value,exact:true}).click();}
   await expect(page.getByRole("heading",{name:"What will the funding be used for?"})).toBeVisible();
-  await page.getByLabel("Funding purpose").selectOption("Inventory");await page.getByRole("button",{name:"Review my answer"}).click();await expect(page.getByText("Please confirm your answer: Inventory")).toBeVisible();await page.getByRole("button",{name:"Confirm my answer",exact:true}).click();
+  await page.getByLabel("Funding purpose").selectOption("Inventory");await page.getByRole("button",{name:"Save and continue",exact:true}).click();
   for(const value of ["3000000.00","5000000.00","4500000.00"])await page.getByRole("button",{name:"Confirm document value "+value,exact:true}).click();
-  await page.getByLabel("Business GSTIN").fill("27AAAAA0000A1Z5");await page.getByRole("button",{name:"Review my answer"}).click();await page.getByRole("button",{name:"Confirm my answer",exact:true}).click();
+  await page.getByLabel("Business GSTIN").fill("27AAAAA0000A1Z5");await page.getByRole("button",{name:"Save and continue",exact:true}).click();
   await expect(page.getByText("8 of 8 business fields confirmed",{exact:false})).toBeVisible();expect(await db.fact_selections.count({where:{application_id:c.id}})).toBe(0);
   expect(await db.facts.count({where:{application_id:c.id,origin:"DECLARED"}})).toBe(8);
   await page.getByLabel("How can we help?").fill("Please arrange a human review of my document checklist and application details.");await page.getByRole("button",{name:"Request human assistance"}).click();await expect(page.getByRole("status").filter({hasText:"Assistance requested"})).toBeVisible();

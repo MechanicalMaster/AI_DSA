@@ -219,7 +219,7 @@ test("UX verified borrower remains private and usable at 360px, 390px and enlarg
     await page.setViewportSize({ width, height: 844 });
     await noOverflow(page);
     await expect(
-      page.getByRole("button", { name: "Review my answer" }),
+      page.getByRole("button", { name: "Save and continue" }),
     ).toBeVisible();
     const heights = await page
       .locator("button:visible")

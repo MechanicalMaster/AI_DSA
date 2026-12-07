@@ -62,6 +62,7 @@ model applications {
   borrower_confirmations                    borrower_confirmations[]
   borrower_consents                         borrower_consents[]
   borrower_help_requests                    borrower_help_requests[]
+  borrower_voice_attempts                    borrower_voice_attempts[]
   borrower_messages                         borrower_messages[]
   borrower_sessions                         borrower_sessions[]
   cams_cams_application_idToapplications    cams[]                   @relation("cams_application_idToapplications")
@@ -599,6 +600,7 @@ model borrower_sessions {
   created_at             DateTime                 @default(now()) @db.Timestamptz(6)
   borrower_confirmations borrower_confirmations[]
   borrower_help_requests borrower_help_requests[]
+  borrower_voice_attempts borrower_voice_attempts[]
   borrower_messages      borrower_messages[]
   applications           applications             @relation(fields: [application_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
   invitations            invitations              @relation(fields: [invitation_id, application_id], references: [id, application_id], onDelete: NoAction, onUpdate: NoAction)
@@ -850,4 +852,19 @@ model bank_statement_extractions {
   @@unique([document_id,application_id])
   documents documents @relation(fields:[document_id,application_id],references:[id,application_id],onDelete:NoAction,onUpdate:NoAction)
   model_runs model_runs @relation(fields:[model_run_id],references:[id],onDelete:NoAction,onUpdate:NoAction)
+}
+
+model borrower_voice_attempts {
+ id String @id @db.Uuid
+ application_id String @db.Uuid
+ session_id String @db.Uuid
+ field String
+ language String
+ expected_version Int
+ model String
+ consent_version String
+ created_at DateTime @default(now()) @db.Timestamptz(6)
+ applications applications @relation(fields:[application_id],references:[id],onDelete:NoAction,onUpdate:NoAction)
+ borrower_sessions borrower_sessions @relation(fields:[session_id,application_id],references:[id,application_id],onDelete:NoAction,onUpdate:NoAction)
+ @@index([application_id,created_at],map:"borrower_voice_rate")
 }
