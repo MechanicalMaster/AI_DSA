@@ -1,3 +1,4 @@
+import {demoIdentityIn,identityWarning} from "../applications/identity-warning";
 import type pg from 'pg';
 export function consecutiveMonths(months:string[]){const values=[...new Set(months.filter(m=>/^\d{4}-(0[1-9]|1[0-2])$/.test(m)).map(m=>Number(m.slice(0,4))*12+Number(m.slice(5))-1))].sort((a,b)=>a-b);let best=0,run=0,last=-2;for(const value of values){run=value===last+1?run+1:1;best=Math.max(best,run);last=value;}return best;}
 export async function intakeIn(db:pg.Client,id:string){
@@ -13,8 +14,10 @@ export async function intakeIn(db:pg.Client,id:string){
  const groups=new Map<string,string[]>();for(const b of banks){const key=b.account||b.document_id;groups.set(key,[...(groups.get(key)??[]),...b.months.filter((m:{complete:boolean})=>m.complete).map((m:{month:string})=>m.month)]);}
  const bankMonths=Math.max(0,...[...groups.values()].map(consecutiveMonths));
  const issues:{code:string;documentId:string|null;message:string}[]=[];
- for(const d of documents){if(d.issue_code==='ENTITY_MISMATCH'||d.extraction_status==='PARSED'&&d.entity&&identity.business_name&&norm(d.entity)!==norm(identity.business_name))issues.push({code:'ENTITY_MISMATCH',documentId:d.id,message:'The business name in this document differs from your saved firm name. Choose the correct business or upload its document.'});if(d.issue_code==='GSTIN_MISMATCH'||d.extraction_status==='PARSED'&&gstin&&gstFacts.some(f=>f.document_id===d.id&&f.value!==gstin))issues.push({code:'GSTIN_MISMATCH',documentId:d.id,message:'The GSTIN in this report differs from your selected GST registration. Select the correct GSTIN or replace the report.'});}
+ const demo=await demoIdentityIn(db,id),warnings:{documentId:string;message:string}[]=[];
+ for(const d of documents){const sourceGstin=gstFacts.find(f=>f.document_id===d.id)?.value;const hint=d.entity&&identity.business_name?identityWarning(d.entity,identity.business_name,sourceGstin,gstin,demo):d.issue_code==='ENTITY_MISMATCH'?'Previous name check was not an exact match. This is now a warning; retry extraction to continue.':null;if(hint)warnings.push({documentId:d.id,message:hint});if(!demo&&(d.issue_code==='GSTIN_MISMATCH'||d.extraction_status==='PARSED'&&gstin&&sourceGstin&&sourceGstin!==gstin))issues.push({code:'GSTIN_MISMATCH',documentId:d.id,message:'The GSTIN in this report differs from your selected GST registration. Select the correct GSTIN or replace the report.'});}
+
  if(banks.length&&bankMonths<6)issues.push({code:'BANK_COVERAGE_SHORT',documentId:banks[0].document_id,message:`The bank statement covers ${bankMonths} consecutive complete months. Please provide at least six months, or request reviewer assistance.`});
  const types=['FINANCIALS','BANK','GST'].map(type=>({type,received:documents.some(d=>(d.type==='UNKNOWN'?d.declared_type:d.type)===type),processed:documents.some(d=>d.type===type&&d.status==='READY'&&d.extraction_status==='PARSED')}));
- return {documents,types,bankMonths: banks.length?bankMonths:null,issues,pending:documents.some(d=>d.status==='QUARANTINED'||d.status==='READY'&&d.extraction_status==='PENDING'),needsTeamReview:documents.some(d=>d.status==='MANUAL_REVIEW'||d.status==='REJECTED'||d.extraction_status==='MANUAL_REVIEW')};
+ return {warnings,documents,types,bankMonths: banks.length?bankMonths:null,issues,pending:documents.some(d=>d.status==='QUARANTINED'||d.status==='READY'&&d.extraction_status==='PENDING'),needsTeamReview:documents.some(d=>d.status==='MANUAL_REVIEW'||d.status==='REJECTED'||d.extraction_status==='MANUAL_REVIEW')};
 }

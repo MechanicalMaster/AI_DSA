@@ -59,7 +59,8 @@ test("two-year GST persists only annual totals, three suppliers per year and mat
   assert.equal(raw.fields.find(f=>f.key==="gst_supplier_1_name"&&f.period==="FY26")?.value,"Demo Switchgear Supply");
   assert.throws(()=>validateExtraction(raw,pages,"Shree Electricals"),/Entity Profile/);
   assert.throws(()=>validate(raw,"27AAAAA9999A1Z5"),/Confirmed GSTIN mismatch/);
-  assert.throws(()=>validateExtraction(raw,pages,"Different borrower","27ZZZPS0001D1Z5"),/entity/);
+  assert.doesNotThrow(()=>validateExtraction(raw,pages,"Different borrower","27ZZZPS0001D1Z5"));
+  assert.doesNotThrow(()=>validateExtraction(raw,pages,"Shree Electricals Private Limited","27ZZZCS0002D1Z5",true));
   assert.throws(()=>validate({...raw,fields:raw.fields.filter(f=>f.period!=="FY25")}),/Two consecutive/);
   assert.throws(()=>validate({...raw,fields:[...raw.fields,{key:"gst_supplies",period:"2025-04",value:"50",unit:"INR_LAKH",page:12,quote:"2025-04 50",confidence:1}]}));
   const replace=(key:string,change:object)=>({...raw,fields:raw.fields.map(f=>f.key===key&&f.period==="FY26"?{...f,...change}:f)});

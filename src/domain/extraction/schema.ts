@@ -37,10 +37,9 @@ export const extractionSchema = z.object({
 export type Extraction = z.infer<typeof extractionSchema>;
 export const normalize = (s: string) => s.replace(/\s+/g," ").trim();
 const entityName = (s: string) => normalize(s).toLowerCase();
-export function validateExtraction(raw: unknown, pages: string[], borrower: string, confirmedGstin?: string) {
+export function validateExtraction(raw: unknown, pages: string[], borrower: string, confirmedGstin?: string, demoIdentity=false) {
   const result = extractionSchema.parse(raw);
   if (!pages.some(p=>entityName(p).includes(entityName(result.entity))))throw new Error("Document entity unsupported by source");
-  if (entityName(result.entity)!==entityName(borrower))throw new Error("Document entity needs review");
   if (result.docType === "UNKNOWN" || (!result.fields.length && !result.bankStatement) || result.issues.length)
     throw new Error("Incomplete document needs review");
   if(result.bankStatement) {
@@ -85,7 +84,7 @@ export function validateExtraction(raw: unknown, pages: string[], borrower: stri
     }else seen.set(token,field);
   }
   result.fields=[...seen.values()];
-  if (result.docType === "GST") validateGst(result, pages, borrower, confirmedGstin);
+  if (result.docType === "GST") validateGst(result, pages, borrower, confirmedGstin,demoIdentity);
   return result;
 }
 
@@ -96,15 +95,15 @@ export function normalizedValue(field: Extraction["fields"][number]) {
 
 
 /** A narrow persistence contract: source page text remains evidence, never extra financial facts. */
-function validateGst(result: Extraction, pages: string[], borrower: string, confirmedGstin?: string) {
+function validateGst(result: Extraction, pages: string[], borrower: string, confirmedGstin?: string, demoIdentity=false) {
   const allowed = /^(gst_total|gst_purchases|gst_entity_name|gst_entity_gstin|gst_supplier_[123]_(name|gstin|purchases))$/;
   if (result.fields.some(f => !allowed.test(f.key))) throw new Error("GST field outside underwriting scope");
   const identity = (key: string) => result.fields.find(f => f.key === key && f.period === "CURRENT");
   const name = identity("gst_entity_name"), gstin = identity("gst_entity_gstin");
-  if(gstin?.value&&confirmedGstin&&gstin.value!==confirmedGstin&&name?.value&&name.page===gstin.page&&/Entity\s+Profile/i.test(pages[gstin.page-1])&&/GSTIN/i.test(gstin.quote))throw new Error("Confirmed GSTIN mismatch");
-  if (!name?.value || !gstin?.value || !confirmedGstin || gstin.value !== confirmedGstin || name.page !== gstin.page ||
+  if(!demoIdentity&&gstin?.value&&confirmedGstin&&gstin.value!==confirmedGstin&&name?.value&&name.page===gstin.page&&/Entity\s+Profile/i.test(pages[gstin.page-1])&&/GSTIN/i.test(gstin.quote))throw new Error("Confirmed GSTIN mismatch");
+  if (!name?.value || !gstin?.value || !confirmedGstin || (!demoIdentity&&gstin.value !== confirmedGstin) || name.page !== gstin.page ||
       !/Entity\s+Profile/i.test(pages[name.page-1]) || !/Trade\s+Name/i.test(name.quote) ||
-      !/GSTIN/i.test(gstin.quote) || entityName(name.value) !== entityName(borrower) ||
+      !/GSTIN/i.test(gstin.quote) ||
       entityName(result.entity) !== entityName(name.value) || !/^\d{2}[A-Z]{5}\d{4}[A-Z][1-9A-Z]Z[0-9A-Z]$/.test(gstin.value))
     throw new Error("GST Entity Profile needs review");
   const years = [...new Set(result.fields.filter(f=>f.key === "gst_total").map(f=>f.period))].sort();

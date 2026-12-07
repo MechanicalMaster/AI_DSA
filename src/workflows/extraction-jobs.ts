@@ -1,3 +1,4 @@
+import {demoIdentityIn,identityWarning} from "../domain/applications/identity-warning";
 import { extractionDiagnostic } from "../domain/documents/extraction-diagnostic";
 import { financialColumnSource } from "../domain/financials/columns";
 import { deriveFinancialFields } from "../domain/financials/derive";
@@ -58,7 +59,7 @@ export async function processExtractionJob(job: {id:string;lease_token:string;pa
       try {
         const output=await adapter({pdf:bytes,hash:doc.sha256,pages,retry:attempt>0});
         await db.query("UPDATE model_runs SET provider_id=$1,duration_ms=$2 WHERE id=$3",[output.providerId,Date.now()-started,runId]);
-        extraction=validateExtraction(output.raw,pages,doc.display_name,await confirmedGstin(db,doc.application_id));
+        extraction=validateExtraction(output.raw,pages,doc.display_name,await confirmedGstin(db,doc.application_id),await demoIdentityIn(db,doc.application_id));
         if(extraction.docType==="FINANCIALS")deriveFinancialFields(extraction.fields);
         break;
       } catch (error) {
@@ -84,7 +85,7 @@ export async function processExtractionJob(job: {id:string;lease_token:string;pa
       await db.query("UPDATE jobs SET status='MANUAL_REVIEW',last_error='Stale extraction discarded',lease_token=NULL,lease_until=NULL WHERE id=$1",[job.id]);
       await db.query("COMMIT"); return;
     }
-    validateExtraction(extraction,pages,app.display_name,await confirmedGstin(db,doc.application_id));
+    validateExtraction(extraction,pages,app.display_name,await confirmedGstin(db,doc.application_id),await demoIdentityIn(db,doc.application_id));
     for (const [index,text] of pages.entries()) await db.query(
       "INSERT INTO document_pages(document_id,page,text,source_hash) VALUES($1,$2,$3,$4) ON CONFLICT DO NOTHING",[doc.id,index+1,text,doc.sha256]);
     const bank=extraction.bankStatement ? aggregateBankStatement(extraction.bankStatement,pages) : null;
@@ -113,8 +114,9 @@ export async function processExtractionJob(job: {id:string;lease_token:string;pa
           field.unit==="INR_LAKH"?"INR":field.unit,field.value===null?"UNKNOWN":"REVIEW_REQUIRED",evidenceId,runId]);
       factIds.set(field.key+"/"+field.period,factId);
     }
-    await db.query("UPDATE documents SET extraction_status='PARSED',type=$1,entity=$2,period=$3,issue=NULL,updated_at=now() WHERE id=$4",
-      [extraction.docType,extraction.entity,extraction.period,doc.id]);
+    const warning=identityWarning(extraction.entity,app.display_name,extraction.fields.find(f=>f.key==='gst_entity_gstin')?.value,await confirmedGstin(db,doc.application_id),await demoIdentityIn(db,doc.application_id));
+    await db.query("UPDATE documents SET extraction_status='PARSED',type=$1,entity=$2,period=$3,issue=$5,updated_at=now() WHERE id=$4",
+      [extraction.docType,extraction.entity,extraction.period,doc.id,warning]);
     await db.query("UPDATE applications SET version=version+1,current_analysis_id=NULL,updated_at=now() WHERE id=$1",[doc.application_id]);
     const eventId=randomUUID();
     await db.query(`INSERT INTO workflow_events(id,application_id,actor_id,type,correlation_id,causation_id,payload,idempotency_key)
@@ -122,7 +124,7 @@ export async function processExtractionJob(job: {id:string;lease_token:string;pa
       [eventId,doc.application_id,{schemaVersion:1,documentId:doc.id,modelRunId:runId,mode:process.env.MODE==="live"?"live":"replay"},"parsed/"+doc.id,job.id]);
     await db.query(`INSERT INTO jobs(id,event_id,type,payload,idempotency_key) VALUES($1,$2,'document.parsed',$3,$4)`,
       [randomUUID(),eventId,{schemaVersion:1,applicationId:doc.application_id,documentId:doc.id},"parsed/"+doc.id]);
-    await db.query("UPDATE model_runs SET status='SUCCEEDED' WHERE id=$1",[runId]);
+    await db.query("UPDATE model_runs SET status='SUCCEEDED',issue_code=$2,issue_message=$3 WHERE id=$1",[runId,warning?'IDENTITY_WARNING':null,warning]);
     await db.query("UPDATE jobs SET status='SUCCEEDED',lease_token=NULL,lease_until=NULL WHERE id=$1",[job.id]);
     await db.query("COMMIT");
   } catch (error) {

@@ -1,3 +1,4 @@
+import {demoIdentityIn} from "./identity-warning";
 import pg from "pg";
 import { randomUUID } from "node:crypto";
 import { z } from "zod";
@@ -46,10 +47,11 @@ export async function gstIdentityReady(db:pg.Client,applicationId:string) {
     WHERE d.application_id=$1 AND d.type='GST' AND d.status='READY' AND d.extraction_status='PARSED'
     AND NOT EXISTS(SELECT 1 FROM documents n WHERE n.replaces_id=d.id)`,[applicationId])).rows;
   const norm=(s:string)=>s.replace(/\s+/g,' ').trim().toLowerCase();
+  const demo=await demoIdentityIn(db,applicationId);
   const ids=[...new Set(rows.map(r=>r.id))];
   return ids.length>0 && ids.every(id=>{
     const doc=rows.filter(r=>r.id===id);
-    return doc.some(r=>r.key==='gst_entity_gstin'&&r.value_json.value===gstin)&&
-      doc.some(r=>r.key==='gst_entity_name'&&norm(r.value_json.value)===norm(r.display_name));
+    return doc.some(r=>r.key==='gst_entity_gstin'&&(demo||r.value_json.value===gstin))&&
+      doc.some(r=>r.key==='gst_entity_name'&&typeof r.value_json.value==='string'&&r.value_json.value.length>0);
   });
 }
