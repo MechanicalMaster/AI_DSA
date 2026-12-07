@@ -1,3 +1,4 @@
+import type {Profile} from "../../../domain/borrower-profile/types";
 import { DocumentProcessing } from "../../../components/document-processing";
 import { BankMonthlySummary } from "../../../components/bank-monthly-summary";
 import { bankSummariesIn } from "../../../domain/banking/read";
@@ -41,6 +42,8 @@ export default async function CaseDetail({
   const bankDb=await jobConnection();
   let bankSummaries;
   try { bankSummaries=await bankSummariesIn(bankDb,app.id); } finally { await bankDb.end(); }
+  const profileRevision=await database().borrower_profile_revisions.findFirst({where:{application_id:app.id},orderBy:{revision:"desc"}});
+  const profile=profileRevision?.payload as unknown as Profile|undefined;
   const documents = await database().documents.findMany({
     where: { application_id: app.id },
     include: { document_reviews: true },
@@ -149,6 +152,7 @@ export default async function CaseDetail({
                   };
   return (
     <main className="borrower-360">
+      {profile&&<Card><CardHeader><CardTitle>Business profile · Synthetic lookup</CardTitle></CardHeader><CardContent><p>{profileRevision?.completed?"Borrower-confirmed profile":"Draft profile — confirmation pending"}. This is demo registry data, not verified KYC.</p><dl className="borrower-answer-grid"><div><dt>Firm name</dt><dd>{profile.businessName??"Not selected"}</dd></div><div><dt>PAN holder</dt><dd>{profile.identity.holderName} · {profile.identity.constitution}</dd></div><div><dt>GSTIN</dt><dd>{profile.selectedGstin??"Not selected"}</dd></div><div><dt>Registration</dt><dd>{profile.identity.registration?.number??"Not applicable"}</dd></div><div><dt>Address</dt><dd>{profile.location?`${profile.location.address}, ${profile.location.city} ${profile.location.pin}`:"Not saved"}{profile.location?.source==='browser'&&" · Browser coordinates captured; synthetic address suggestion"}</dd></div><div><dt>Partners</dt><dd>{profile.partners.length?profile.partners.map(p=>`${p.name} (DOB ${p.dob})`).join('; '):"None required / not added"}</dd></div><div><dt>Funding</dt><dd>{profile.funding?`${profile.funding.purpose} · INR ${profile.funding.requestedAmount} · CC ${profile.funding.ccStatus}`:"Not saved"}</dd></div></dl></CardContent></Card>}
       <CaseHeader
         id={app.id}
         name={app.borrowers.display_name}

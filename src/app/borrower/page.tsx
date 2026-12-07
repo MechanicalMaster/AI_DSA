@@ -1,7 +1,7 @@
 import { StatusBadge } from "../../components/case-workspace";
 import { BadgeCheck } from "lucide-react";
-import { onboarding } from "../../domain/onboarding/service";
-import { Interview } from "./interview";
+import { readBorrowerProfile } from "../../domain/borrower-profile/service";
+import { Journey } from "./journey";
 import { cookies } from "next/headers";
 import { borrowerSession } from "../../domain/borrower/service";
 import { BorrowerSignout } from "./signout";
@@ -14,7 +14,7 @@ export default async function Borrower() {
   const token = (await cookies()).get("borrower")?.value;
   const session = await borrowerSession(token);
   const data =
-    session && token ? await onboarding(token, session.applicationId) : null;
+    session && token ? await readBorrowerProfile(token, session.applicationId) : null;
   return (
     <main className="borrower-workspace">
       <p className="eyebrow">Borrower portal · Synthetic demo</p>
@@ -42,7 +42,7 @@ export default async function Borrower() {
             inactivity or expiry, use your invitation and verify your email
             again.
           </p>
-          {data && <Interview id={session.applicationId} data={data} />}
+          {data && <Journey id={session.applicationId} data={data} />}
           <BorrowerSignout />
         </>
       ) : (

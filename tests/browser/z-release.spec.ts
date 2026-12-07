@@ -1,3 +1,4 @@
+import {fillProfile,fillFunding} from "../helpers/profile";
 import { execFileSync } from "node:child_process";
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
@@ -168,17 +169,12 @@ test("fresh web-demo lead to approved CAM replay submission keeps one case witho
       (await db.leads.findUniqueOrThrow({ where: { id: lead.id } })).status,
     ).toBe("CONVERTED");
     async function upload(name: string, from = borrower) {
-      await from
-        .getByLabel("PDF document")
-        .setInputFiles("fixtures/shree-electricals/" + name);
-      await from
-        .getByRole("button", { name: "Upload PDF", exact: true })
-        .click();
-      await expect(
-        from
-          .getByRole("status")
-          .filter({ hasText: "Uploaded to private quarantine" }),
-      ).toBeVisible();
+      const label=from===borrower?({"financials.pdf":"FINANCIALS PDF","bank-statement.pdf":"BANK PDF","gst-summary.pdf":"GST PDF"} as Record<string,string>)[name]:"PDF document";
+      const region=from===borrower?from.locator(".journey-documents article").filter({has:from.getByLabel(label)}):from;
+      await region.getByLabel(label).setInputFiles("fixtures/shree-electricals/"+name);
+      const response=from.waitForResponse(r=>r.url().endsWith('/api/applications/'+id+'/documents')&&r.request().method()==='POST');
+      await region.getByRole("button",{name:"Upload PDF",exact:true}).click();expect((await response).status()).toBe(201);
+      await expect(region.getByRole("status").filter({hasText:"Uploaded to private quarantine"})).toBeVisible();
       await processDocumentJob(await claimDocumentJob(queue), async () => {});
       await processExtractionJob(await claimExtractionJob(queue), async () => ({
         raw: await fixtureOutput("fixtures/shree-electricals/" + name),
@@ -189,28 +185,7 @@ test("fresh web-demo lead to approved CAM replay submission keeps one case witho
     await borrower
       .getByRole("button", { name: "Refresh document progress" })
       .click();
-    for (const value of ["Proprietorship", "8", "Electrical goods dealer"]) {
-      await borrower
-        .getByRole("button", {
-          name: "Confirm document value " + value,
-          exact: true,
-        })
-        .click();
-    }
-    await borrower.getByLabel("Funding purpose").selectOption("Inventory");
-    await borrower.getByRole("button", { name: "Save and continue", exact:true }).click();
-    for (const value of ["3000000.00", "5000000.00", "4500000.00"])
-      await borrower
-        .getByRole("button", {
-          name: "Confirm document value " + value,
-          exact: true,
-        })
-        .click();
-    await borrower.getByLabel("Business GSTIN").fill("27AAAAA0000A1Z5");
-    await borrower.getByRole("button",{name:"Save and continue",exact:true}).click();
-    await expect(
-      borrower.getByText("8 of 8 business fields confirmed", { exact: false }),
-    ).toBeVisible();
+    await fillProfile(borrower);await fillFunding(borrower);
     await upload("bank-statement.pdf");
     await upload("gst-summary.pdf");
     await page.goto("/applications/" + id);

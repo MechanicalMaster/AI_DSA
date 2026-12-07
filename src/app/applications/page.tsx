@@ -117,7 +117,7 @@ export default async function Cases({
               <tr key={item.id}>
                 <td>
                   <a className="record-name" href={"/applications/" + item.id}>
-                    {item.borrowers.display_name}
+                    {item.business_name??item.borrowers.display_name}
                   </a>
                   <span className="record-id">{item.id}</span>
                 </td>

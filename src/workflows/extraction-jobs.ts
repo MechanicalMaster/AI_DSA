@@ -37,7 +37,7 @@ export async function processExtractionJob(job: {id:string;lease_token:string;pa
     [job.id,job.lease_token]).catch(()=>{}); },15000);
   try {
     documentId = z.object({schemaVersion:z.literal(1),documentId:z.uuid()}).parse(job.payload).documentId;
-    const doc = (await db.query(`SELECT d.*, b.display_name FROM documents d
+    const doc = (await db.query(`SELECT d.*, COALESCE(a.business_name,b.display_name) AS display_name FROM documents d
       JOIN applications a ON a.id=d.application_id JOIN borrowers b ON b.id=a.borrower_id WHERE d.id=$1`,[documentId])).rows[0];
     if (!doc || doc.status !== "READY") throw new Error("Scanned document required");
     if (doc.extraction_status === "PARSED") {
@@ -75,7 +75,7 @@ export async function processExtractionJob(job: {id:string;lease_token:string;pa
       await db.query("UPDATE model_runs SET status='STALE' WHERE id=$1",[runId]);
       await db.query("COMMIT"); return;
     }
-    const app=(await db.query("SELECT state FROM applications WHERE id=$1 FOR UPDATE",[doc.application_id])).rows[0];
+    const app=(await db.query("SELECT a.state,COALESCE(a.business_name,b.display_name) AS display_name FROM applications a JOIN borrowers b ON b.id=a.borrower_id WHERE a.id=$1 FOR UPDATE OF a",[doc.application_id])).rows[0];
     const current=(await db.query("SELECT * FROM documents WHERE id=$1 FOR UPDATE",[doc.id])).rows[0];
     const replaced=(await db.query("SELECT id FROM documents WHERE replaces_id=$1",[doc.id])).rowCount;
     if (current.sha256!==doc.sha256 || current.version!==doc.version || current.status!=="READY" || replaced ||
@@ -84,7 +84,7 @@ export async function processExtractionJob(job: {id:string;lease_token:string;pa
       await db.query("UPDATE jobs SET status='MANUAL_REVIEW',last_error='Stale extraction discarded',lease_token=NULL,lease_until=NULL WHERE id=$1",[job.id]);
       await db.query("COMMIT"); return;
     }
-    validateExtraction(extraction,pages,doc.display_name,await confirmedGstin(db,doc.application_id));
+    validateExtraction(extraction,pages,app.display_name,await confirmedGstin(db,doc.application_id));
     for (const [index,text] of pages.entries()) await db.query(
       "INSERT INTO document_pages(document_id,page,text,source_hash) VALUES($1,$2,$3,$4) ON CONFLICT DO NOTHING",[doc.id,index+1,text,doc.sha256]);
     const bank=extraction.bankStatement ? aggregateBankStatement(extraction.bankStatement,pages) : null;
@@ -128,7 +128,7 @@ export async function processExtractionJob(job: {id:string;lease_token:string;pa
   } catch (error) {
     const diagnostic=extractionDiagnostic(error);
     await db.query("ROLLBACK");
-    if (runId) await db.query("UPDATE model_runs SET status='ERROR' WHERE id=$1 AND status='RUNNING'",[runId]);
+    if (runId) await db.query("UPDATE model_runs SET status='ERROR',issue_code=$2,issue_message=$3 WHERE id=$1 AND status='RUNNING'",[runId,diagnostic.code,diagnostic.message]);
     await db.query(`WITH failed AS (
       UPDATE jobs SET status='MANUAL_REVIEW',last_error=$4,updated_at=now(),
       lease_token=NULL,lease_until=NULL WHERE id=$1 AND lease_token=$2 AND status='RUNNING' AND lease_until>now() RETURNING id

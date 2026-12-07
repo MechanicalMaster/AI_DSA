@@ -5,7 +5,7 @@ import { UploadCloud } from "lucide-react";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 
-export function Upload({ applicationId }: { applicationId: string }) {
+export function Upload({ applicationId,declaredType,replacesId }: { applicationId: string;declaredType?:string;replacesId?:string }) {
   const [message, setMessage] = useState("");
   const [busy, setBusy] = useState(false);
   const router = useRouter();
@@ -40,8 +40,10 @@ export function Upload({ applicationId }: { applicationId: string }) {
         }
       }}
     >
+      {declaredType&&<input type="hidden" name="documentType" value={declaredType}/>}
+      {replacesId&&<input type="hidden" name="replaces_id" value={replacesId}/>}
       <label>
-        PDF document{" "}
+        {declaredType?declaredType+" PDF":"PDF document"}{" "}
         <input
           name="file"
           type="file"
@@ -52,7 +54,7 @@ export function Upload({ applicationId }: { applicationId: string }) {
       </label>
       <Button disabled={busy}>
         <UploadCloud size={16} aria-hidden="true" />
-        {busy ? "Uploading…" : "Upload PDF"}
+        {busy ? "Uploading…" : replacesId?"Replace PDF":"Upload PDF"}
       </Button>
       <p role="status">{message}</p>
     </form>

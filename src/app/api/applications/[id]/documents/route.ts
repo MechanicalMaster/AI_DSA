@@ -45,7 +45,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
     const replacement = form.get("replaces_id");
     stage="PERSIST_DOCUMENT";
     const data = await uploadPdf(staff?.id??null,id,file,request.headers.get("idempotency-key") ?? "",
-      typeof replacement === "string" && replacement ? replacement : undefined,borrowerToken);
+      typeof replacement === "string" && replacement ? replacement : undefined,borrowerToken,typeof form.get("documentType")==="string"?String(form.get("documentType")):undefined);
     return Response.json({ data, requestId }, { status: data.duplicate ? 200 : 201 });
   } catch (error) {
     const known = error instanceof WorkflowError;

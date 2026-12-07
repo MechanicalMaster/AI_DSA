@@ -22,7 +22,7 @@ test("three real PDFs produce replay-labelled evidence and separately selected f
   const admin=await db.user.findUniqueOrThrow({where:{authSubject:"demo-admin"}});
   const analyst=await db.user.findUniqueOrThrow({where:{authSubject:"demo-analyst"}});
   const app=await createCase(admin.id,{requestId:randomUUID(),name:"Shree Electricals"});
- await confirmProfileGstin(admin.id,app,{expectedVersion:1,requestId:randomUUID(),gstin:"27AAAAA0000A1Z5",source:"Synthetic borrower registration confirmed independently for test."});
+ await confirmProfileGstin(admin.id,app,{expectedVersion:1,requestId:randomUUID(),gstin:"27ZZZPS0001D1Z5",source:"Synthetic borrower registration confirmed independently for test."});
   const queue=await jobConnection();
   const oracle=JSON.parse(await readFile("fixtures/shree-electricals/expected-results.json","utf8"));
   // Fixture adapters are test-only. The production replay adapter reads explicitly supplied recordings.

@@ -14,7 +14,7 @@ export async function lockedBorrower(db:pg.Client,token:string,id:string,editing
   AND i.application_id=s.application_id AND s.verified_email=i.email AND s.revoked_at IS NULL AND s.expires_at>now() AND s.last_seen_at>now()-interval '30 minutes'
   AND i.revoked_at IS NULL AND i.expires_at>now() RETURNING s.*`,[authHash("session",token),id])).rows[0];
  if(!app||!session)throw new WorkflowError(404,"Case unavailable or session expired.");
- if(editing&&!["ONBOARDING","COLLECTING"].includes(app.state))throw new WorkflowError(422,"This case is with the analyst. Ask for assistance to make changes.");
+ if(editing&&!(["ONBOARDING","COLLECTING"].includes(app.state)||app.borrower_profile_ready&&["ASSESSING","CREDIT_REVIEW"].includes(app.state)))throw new WorkflowError(422,"This case is with the analyst. Ask for assistance to make changes.");
  return {app,session};
 }
 export async function inputs(db:pg.Client,id:string) {
@@ -59,7 +59,7 @@ export async function confirmAnswer(token:string,id:string,raw:unknown) {
  const input=confirmationSchema.parse(raw);
  return transaction(db=>confirmIn(db,token,id,input));
 }
-async function confirmIn(db:pg.Client,token:string,id:string,input:z.infer<typeof confirmationSchema>,correction=false) {
+async function confirmIn(db:pg.Client,token:string,id:string,input:z.infer<typeof confirmationSchema>,correction=false,batch:Partial<Record<Field,string>>={}) {
   const {app,session}=await lockedBorrower(db,token,id);
   const previous=(await db.query("SELECT * FROM borrower_confirmations WHERE application_id=$1 AND request_id=$2",[id,input.requestId])).rows[0];
   if(previous){if(previous.field!==input.field||previous.source_fact_id!==(input.sourceFactId??null)||previous.message_id!==(input.proposalId??null))throw new WorkflowError(409,"Request key reused.");return {factId:previous.fact_id};}
@@ -73,17 +73,17 @@ async function confirmIn(db:pg.Client,token:string,id:string,input:z.infer<typeo
    if(!message)throw new WorkflowError(409,"Proposal changed or belongs to another case.");value=message.value;evidenceId=randomUUID();
    await db.query("INSERT INTO evidence(id,application_id,source_kind,source_id,source_hash,locator,quote) VALUES($1,$2,'INTERACTION',$3,$4,$5,$6)",[evidenceId,id,message.id,digest({id:message.id,field:message.field,value:message.value}),{schemaVersion:1,messageId:message.id},definitions[input.field].label+": "+value]);
   }
-  if(input.field==="cc_outstanding"&&data.confirmed.cc_limit!==undefined) {
-   const {Prisma}=await import("../../generated/prisma/client");if(new Prisma.Decimal(value).gt(data.confirmed.cc_limit))throw new WorkflowError(422,"Utilization exceeds the confirmed limit. Request assistance to resolve the conflict.");
+  if(input.field==="cc_outstanding"&&(batch.cc_limit??data.confirmed.cc_limit)!==undefined) {
+   const {Prisma}=await import("../../generated/prisma/client");if(new Prisma.Decimal(value).gt(batch.cc_limit??data.confirmed.cc_limit!))throw new WorkflowError(422,"Utilization exceeds the confirmed limit. Request assistance to resolve the conflict.");
   }
-  if(input.field==="cc_limit"&&data.confirmed.cc_outstanding!==undefined) {
-   const {Prisma}=await import("../../generated/prisma/client");if(new Prisma.Decimal(value).lt(data.confirmed.cc_outstanding))throw new WorkflowError(422,"Limit is below the confirmed outstanding amount. Correct the outstanding amount first or request assistance.");
+  if(input.field==="cc_limit"&&(batch.cc_outstanding??data.confirmed.cc_outstanding)!==undefined) {
+   const {Prisma}=await import("../../generated/prisma/client");if(new Prisma.Decimal(value).lt(batch.cc_outstanding??data.confirmed.cc_outstanding!))throw new WorkflowError(422,"Limit is below the confirmed outstanding amount. Correct the outstanding amount first or request assistance.");
   }
   const factId=randomUUID(),confirmationId=randomUUID();
   await db.query("INSERT INTO facts(id,application_id,key,entity_key,period,value_json,unit,origin,status,evidence_id) VALUES($1,$2::uuid,$3,$2::text,'CURRENT',$4,$5,'DECLARED',$7,$6)",[factId,id,input.field,{schemaVersion:1,value,borrowerConfirmed:true},definitions[input.field].unit,evidenceId,data.candidates.some(c=>c.field===input.field&&c.value!==value)?"CONFLICTED":"REVIEW_REQUIRED"]);
   await db.query(`INSERT INTO borrower_confirmations(id,application_id,session_id,field,fact_id,source_fact_id,message_id,basis_hash,revision,request_id)
    VALUES($1,$2,$3,$4,$5,$6,$7,$8,(SELECT coalesce(max(revision),0)+1 FROM borrower_confirmations WHERE application_id=$2 AND field=$4),$9)`,[confirmationId,id,session.id,input.field,factId,input.sourceFactId??null,input.proposalId??null,data.basis[input.field],input.requestId]);
-  await db.query("UPDATE applications SET state='COLLECTING',version=version+1,current_analysis_id=NULL,updated_at=now() WHERE id=$1",[id]);
+  await db.query("UPDATE applications SET state=CASE WHEN state IN ('ASSESSING','CREDIT_REVIEW') THEN state ELSE 'COLLECTING' END,version=version+1,current_analysis_id=NULL,updated_at=now() WHERE id=$1",[id]);
   await event(db,id,null,"borrower.fact_confirmed","borrower-confirmed/"+confirmationId,{schemaVersion:1,actorType:"BORROWER",applicationId:id,factId,field:input.field},"analysis.requested");
   return {factId};
 }
@@ -134,4 +134,13 @@ export async function submitForReview(token:string,id:string,raw:unknown) {
   const receipt=(await db.query("SELECT id FROM workflow_events WHERE application_id=$1 AND idempotency_key=$2",[id,"borrower-review/"+id+"/"+input.requestId])).rows[0];
   return {receiptId:receipt.id};
  });
+}
+
+/** Structured borrower forms retain the same immutable message/confirmation evidence, in one transaction. */
+export async function declareAnswersIn(db:pg.Client,token:string,id:string,answers:Partial<Record<Field,string>>) {
+ const normalized:Partial<Record<Field,string>>={};for(const [key,value] of Object.entries(answers))normalized[key as Field]=normalizeAnswer(key as Field,value);
+ for(const field of fields){const value=normalized[field];if(value===undefined)continue;const {app,session}=await lockedBorrower(db,token,id);const data=await inputs(db,id),messageId=randomUUID(),requestId=randomUUID();
+  await db.query("INSERT INTO borrower_messages(id,application_id,session_id,client_message_id,field,value,basis_hash) VALUES($1,$2,$3,$4,$5,$6,$7)",[messageId,id,session.id,requestId,field,value,data.basis[field]]);
+  await confirmIn(db,token,id,{requestId,expectedVersion:app.version,field,proposalId:messageId},true,normalized);
+ }
 }

@@ -13,9 +13,11 @@ export async function financialInput(db: pg.Client, applicationId: string) {
     FROM fact_selections s JOIN facts f ON f.id=s.fact_id AND f.application_id=s.application_id
     JOIN evidence e ON e.id=f.evidence_id AND e.application_id=f.application_id
     JOIN documents d ON d.id=e.document_id AND d.application_id=f.application_id
+    JOIN applications a ON a.id=d.application_id
     LEFT JOIN model_runs m ON m.id=f.model_run_id AND m.case_id=f.application_id
     JOIN document_pages p ON p.document_id=d.id AND p.page=(e.locator->>'page')::int AND p.source_hash=d.sha256
     WHERE s.application_id=$1 AND s.key=f.key AND s.period=f.period AND s.entity_key=f.entity_key
+    AND (a.business_name IS NULL OR lower(btrim(regexp_replace(d.entity,'\\s+',' ','g')))=lower(btrim(regexp_replace(a.business_name,'\\s+',' ','g'))))
     AND f.origin='REVIEWED' AND f.status='REVIEWED' AND d.status='READY' AND d.extraction_status='PARSED'
     AND e.source_hash=d.sha256 AND NOT EXISTS(SELECT 1 FROM documents newer WHERE newer.replaces_id=d.id)
     ORDER BY f.key,f.period,f.id`, [applicationId])).rows;

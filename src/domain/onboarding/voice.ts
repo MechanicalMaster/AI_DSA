@@ -31,7 +31,7 @@ export async function transcribeAnswer(token:string,id:string,raw:unknown,audio:
  // Lock/rate-limit before paid provider work. Metadata is retained; audio/transcript are not.
  await transaction(async db=>{
   const {app,session}=await lockedBorrower(db,token,id);const data=await inputs(db,id);
-  if(app.version!==input.expectedVersion||(data.question?.field!==input.field&&data.confirmed[input.field]===undefined))throw new WorkflowError(409,"The question changed. Refresh before recording.");
+  if(app.version!==input.expectedVersion||(data.question?.field!==input.field&&data.confirmed[input.field]===undefined&&!(app.borrower_profile_ready&&['funding_purpose','requested_amount','cc_limit','cc_outstanding'].includes(input.field))))throw new WorkflowError(409,"The question changed. Refresh before recording.");
   if((await db.query("SELECT id FROM borrower_voice_attempts WHERE id=$1",[input.requestId])).rowCount)throw new WorkflowError(409,"This recording has already been submitted. Record another answer if needed.");
   const rate=(await db.query("SELECT count(*) FILTER(WHERE created_at>now()-interval '1 minute')::int AS minute,count(*)::int AS day FROM borrower_voice_attempts WHERE application_id=$1 AND created_at>now()-interval '1 day'",[id])).rows[0];
   if(rate.minute>=8||rate.day>=80)throw new WorkflowError(429,"Voice limit reached. Continue by typing or try later.");
@@ -41,7 +41,7 @@ export async function transcribeAnswer(token:string,id:string,raw:unknown,audio:
  if(!transcript.trim()||transcript.length>2000)throw new WorkflowError(422,"No clear short answer was heard. Please type it instead.");
  await transaction(async db=>{
   const {app}=await lockedBorrower(db,token,id);const data=await inputs(db,id);
-  if(app.version!==input.expectedVersion||(data.question?.field!==input.field&&data.confirmed[input.field]===undefined))throw new WorkflowError(409,"Your application changed while transcribing. Refresh and review the current question.");
+  if(app.version!==input.expectedVersion||(data.question?.field!==input.field&&data.confirmed[input.field]===undefined&&!(app.borrower_profile_ready&&['funding_purpose','requested_amount','cc_limit','cc_outstanding'].includes(input.field))))throw new WorkflowError(409,"Your application changed while transcribing. Refresh and review the current question.");
  });
  return {transcript,...voiceAnswer(input.field,transcript)};
 }

@@ -46,10 +46,11 @@ export async function visibleCase(actorId: string, id: string) {
   if (!z.uuid().safeParse(id).success) return null;
   const actor = await database().user.findFirst({ where: { id: actorId, active: true } });
   if (!actor) return null;
-  return database().applications.findFirst({
+  const app=await database().applications.findFirst({
     where: { id, tenant_id: actor.tenantId,
       ...(actor.role === "ADMIN" ? {} : { analyst_id: actor.id }) },
     include: { borrowers: true, users: { select: { authSubject: true } },
       workflow_events: { orderBy: [{ occurred_at: "asc" }, { id: "asc" }] } },
   });
+  return app?{...app,borrowers:{...app.borrowers,display_name:app.business_name??app.borrowers.display_name}}:null;
 }

@@ -1,3 +1,6 @@
+import {profileFor,fillProfile} from "../helpers/profile";
+import {requestProfileReview} from "../../src/domain/borrower-profile/review";
+import {readBorrowerProfile} from "../../src/domain/borrower-profile/service";
 import { test,expect } from "@playwright/test";
 import AxeBuilder from "@axe-core/playwright";
 import { randomUUID } from "node:crypto";
@@ -13,7 +16,7 @@ import { claimExtractionJob,processExtractionJob } from "../../src/workflows/ext
 import { fixtureOutput } from "../helpers/pdf-output";
 import { retryInspection } from "../../src/domain/documents/retry-inspection";
 test.afterAll(async()=>{await database().$disconnect();});
-const values:Record<Field,string>={constitution:"Proprietorship",vintage_years:"8",category:"Electrical goods dealer",funding_purpose:"Inventory",requested_amount:"3000000",cc_limit:"5000000",cc_outstanding:"4500000",gstin:"27AAAAA0000A1Z5"};
+const values:Record<Field,string>={constitution:"Proprietorship",vintage_years:"8",category:"Electrical goods dealer",funding_purpose:"Inventory",requested_amount:"3000000",cc_limit:"5000000",cc_outstanding:"4500000",gstin:"27ZZZPS0001D1Z5"};
 async function answer(token:string,id:string,field:Field,value=values[field]){const d=await onboarding(token,id);return saveAnswer(token,id,{requestId:randomUUID(),expectedVersion:d.version,field,value});}
 test("Borrower direct saves and corrections preserve history; handoff requires processed documents and creates one receipt",async({page,context})=>{
  test.setTimeout(90000);const c=await borrowerCase(),db=database(),queue=await jobConnection();
@@ -42,25 +45,19 @@ test("Borrower direct saves and corrections preserve history; handoff requires p
   }
   current=await onboarding(c.token,c.id);expect(current.documents.every(d=>d.status==="READY"&&d.extraction_status==="PARSED")).toBe(true);
   await context.addCookies([{name:"borrower",value:c.token,url:"http://127.0.0.1:3319",httpOnly:true,sameSite:"Lax"}]);await page.setViewportSize({width:390,height:844});await page.goto("/borrower");
-  await expect(page.getByRole("heading",{name:"Ready for your final review"})).toBeVisible();
-  const submit=page.getByRole("button",{name:"Send for analyst review"});await expect(submit).toBeDisabled();
+  await fillProfile(page);
+  const submit=page.getByRole("button",{name:"Send for analyst review",exact:true});
   expect((await new AxeBuilder({page}).withTags(["wcag2a","wcag2aa","wcag21aa"]).analyze()).violations.map(v=>({id:v.id,nodes:v.nodes.map(n=>({target:n.target,summary:n.failureSummary}))}))).toEqual([]);
   expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
-  await page.screenshot({path:"/tmp/creditos-borrower-ready-mobile.png",fullPage:true});
-  await page.getByText("Review your saved answers",{exact:true}).click();
-  await page.getByRole("button",{name:"Edit Requested amount (INR)",exact:true}).click();
-  await expect(page.getByText("Talk through your application",{exact:true})).toBeVisible();
-  await page.getByLabel("Requested amount (INR)",{exact:true}).fill("3100000");
-  await page.getByRole("button",{name:"Save changes",exact:true}).click();
+  await page.getByLabel("Requested amount (INR)",{exact:true}).fill("3100000");await page.getByRole("button",{name:"Save funding details",exact:true}).click();
   await expect.poll(async()=>(await onboarding(c.token,c.id)).confirmed.requested_amount).toBe("3100000.00");
-  await expect(submit).toBeDisabled();
-  await page.getByLabel("I have reviewed my answers").check();await submit.click();await expect(page.getByRole("heading",{name:"Your application is with the review team"})).toBeVisible();
-  const receipt=(await onboarding(c.token,c.id)).receipt;expect(receipt).not.toBeNull();expect((await db.applications.findUniqueOrThrow({where:{id:c.id}})).state).toBe("ASSESSING");
+  await page.getByLabel("I have reviewed my saved information").check();await submit.click();await expect(page.getByRole("heading",{name:"Your application is with our team"})).toBeVisible();
+  const receipt=(await readBorrowerProfile(c.token,c.id)).receipt;expect(receipt).not.toBeNull();expect((await db.applications.findUniqueOrThrow({where:{id:c.id}})).state).toBe("ASSESSING");
   const event=(await queue.query("SELECT * FROM workflow_events WHERE id=$1",[receipt!.id])).rows[0];
-  expect(await submitForReview(c.token,c.id,{requestId:event.idempotency_key.split('/').at(-1),expectedVersion:event.payload.expectedVersion,confirmed:true})).toEqual({receiptId:receipt!.id});
+  expect(await requestProfileReview(c.token,c.id,{flow:'PROFILE_V2',requestId:event.idempotency_key.split('/').at(-1),expectedVersion:event.payload.expectedVersion,confirmed:true,callbackRequested:false,phone:''})).toEqual({receiptId:receipt!.id});
   expect(await db.manual_tasks.count({where:{application_id:c.id,kind:"BORROWER_REVIEW",status:"OPEN"}})).toBe(1);
-  await expect(answer(c.token,c.id,"category","changed after handoff")).rejects.toMatchObject({status:422});
-  await expect(page.getByRole("button",{name:"Upload PDF",exact:true})).toHaveCount(0);await page.reload();await expect(page.getByText("Reference: "+receipt!.id,{exact:false})).toBeVisible();
+  await answer(c.token,c.id,"category","changed during initial review");
+  await page.reload();await expect(page.getByText("Reference: "+receipt!.id,{exact:false})).toBeVisible();
   await page.screenshot({path:"/tmp/creditos-borrower-sent-mobile.png",fullPage:true});
  }finally{await queue.end();}
 });
@@ -104,7 +101,7 @@ test("Inspection recovery only retries infrastructure-blocked current files with
 });
 
 test("Borrower microphone requires consent, proposes a reviewable answer and leaves saving to the borrower",async({page,context})=>{
- const c=await borrowerCase();
+ const c=await borrowerCase();await profileFor(c.token,c.id);
  await context.addCookies([{name:"borrower",value:c.token,url:"http://127.0.0.1:3319",httpOnly:true,sameSite:"Lax"}]);
  await page.addInitScript(()=>{
   Object.defineProperty(navigator.mediaDevices,"getUserMedia",{value:async()=>({getTracks:()=>[{stop(){}}]})});
@@ -117,16 +114,15 @@ test("Borrower microphone requires consent, proposes a reviewable answer and lea
  let recordings=0;
  await page.route("**/api/borrower/applications/*/voice",async route=>{
   recordings++;expect(route.request().postDataBuffer()!.toString()).toContain("borrower-audio-v1");
-  await route.fulfill({status:200,contentType:"application/json",body:JSON.stringify({data:{transcript:"Proprietorship",value:"Proprietorship",valid:true}})});
+  await route.fulfill({status:200,contentType:"application/json",body:JSON.stringify({data:{transcript:"3000000",value:"3000000.00",valid:true}})});
  });
  await page.setViewportSize({width:390,height:844});await page.goto("/borrower");
  await page.getByText("Talk through your application",{exact:true}).click();
  const record=page.getByRole("button",{name:"Record answer",exact:true});await expect(record).toBeDisabled();
  await page.getByLabel("I agree to OpenAI processing").check();await record.click();await page.getByRole("button",{name:"Stop and transcribe",exact:false}).click();
  await expect(page.getByRole("status").filter({hasText:"Transcribed. Review"})).toBeVisible();
- expect(recordings).toBe(1);expect((await onboarding(c.token,c.id)).confirmedCount).toBe(0);
- await expect(page.getByLabel("Business constitution")).toHaveValue("Proprietorship");
- await page.getByRole("button",{name:"Save and continue",exact:true}).click();
- await expect(page.getByRole("heading",{name:"How many complete years",exact:false})).toBeVisible();
- expect((await onboarding(c.token,c.id)).confirmed.constitution).toBe("Proprietorship");
+ expect(recordings).toBe(1);expect((await onboarding(c.token,c.id)).confirmedCount).toBe(4);
+ await expect(page.getByLabel("Requested amount (INR)",{exact:true})).toHaveValue("3000000.00");
+ await page.getByRole("button",{name:"Save funding details",exact:true}).click();
+ await expect.poll(async()=>(await onboarding(c.token,c.id)).confirmed.requested_amount).toBe("3000000.00");
 });

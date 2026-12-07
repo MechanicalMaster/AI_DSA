@@ -42,6 +42,8 @@ model User {
 }
 
 model applications {
+  business_name String?
+  borrower_profile_ready Boolean @default(false)
   id                                        String                   @id @db.Uuid
   tenant_id                                 String                   @db.Uuid
   borrower_id                               String                   @db.Uuid
@@ -67,6 +69,7 @@ model applications {
   borrower_confirmations                    borrower_confirmations[]
   borrower_consents                         borrower_consents[]
   borrower_help_requests                    borrower_help_requests[]
+  borrower_profile_revisions borrower_profile_revisions[]
   borrower_voice_attempts                    borrower_voice_attempts[]
   borrower_messages                         borrower_messages[]
   borrower_sessions                         borrower_sessions[]
@@ -201,6 +204,7 @@ model workflow_events {
 
 /// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
 model documents {
+  declared_type String?
   id                String             @id @db.Uuid
   application_id    String             @db.Uuid
   type              String             @default("UNKNOWN")
@@ -609,6 +613,7 @@ model borrower_sessions {
   created_at             DateTime                 @default(now()) @db.Timestamptz(6)
   borrower_confirmations borrower_confirmations[]
   borrower_help_requests borrower_help_requests[]
+  borrower_profile_revisions borrower_profile_revisions[]
   borrower_voice_attempts borrower_voice_attempts[]
   borrower_messages      borrower_messages[]
   applications           applications             @relation(fields: [application_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
@@ -963,4 +968,19 @@ model meeting_followups {
  version Int @default(1)
  created_at DateTime @default(now()) @db.Timestamptz(6)
  updated_at DateTime @default(now()) @db.Timestamptz(6)
+}
+
+model borrower_profile_revisions {
+ id String @id @db.Uuid
+ application_id String @db.Uuid
+ session_id String @db.Uuid
+ revision Int
+ request_id String @db.Uuid
+ payload Json
+ completed Boolean @default(false)
+ created_at DateTime @default(now()) @db.Timestamptz(6)
+ applications applications @relation(fields:[application_id],references:[id],onDelete:NoAction,onUpdate:NoAction)
+ borrower_sessions borrower_sessions @relation(fields:[session_id,application_id],references:[id,application_id],onDelete:NoAction,onUpdate:NoAction)
+ @@unique([application_id,revision])
+ @@unique([application_id,request_id])
 }

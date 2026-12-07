@@ -406,7 +406,7 @@ export async function borrowerSession(token?: string) {
    WHERE s.session_hash=$1 AND s.invitation_id=i.id AND i.application_id=s.application_id AND s.application_id=a.id AND a.borrower_id=b.id
    AND s.verified_email=i.email AND s.revoked_at IS NULL AND s.expires_at>now() AND s.last_seen_at>now()-interval '30 minutes'
    AND i.revoked_at IS NULL AND i.expires_at>now()
-   RETURNING s.id,s.application_id,s.verified_email,s.expires_at,a.state,b.display_name`,
+   RETURNING s.id,s.application_id,s.verified_email,s.expires_at,a.state,COALESCE(a.business_name,b.display_name) AS display_name`,
         [authHash("session", token)],
       )
     ).rows[0];

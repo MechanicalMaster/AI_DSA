@@ -18,7 +18,7 @@ test("Analyst queue and retries surface safe validation failures without persist
   await processDocumentJob(await claimDocumentJob(queue),async()=>{});
   const raw=await fixtureOutput("fixtures/shree-electricals/financials.pdf");raw.entity="Another business";
   await processExtractionJob(await claimExtractionJob(queue),async()=>({raw,providerId:null}));
-  let status=await processing(analyst.id,c.id);expect(status.documents[0].issue_code).toBe("ENTITY_MISMATCH");expect(status.documents[0].issue).toContain("does not match");
+  let status=await processing(analyst.id,c.id);expect(status.documents[0].issue_code).toBe("SOURCE_EVIDENCE_INVALID");expect(status.documents[0].issue).toContain("could not be verified");
   expect(await db.facts.count({where:{application_id:c.id,origin:"EXTRACTED"}})).toBe(0);
   expect((await analystQueue(analyst.id)).cases.find(r=>r.id===c.id)?.blocked).toBe(1);
   const other=await borrowerCase();await expect(processing(analyst.id,other.id)).rejects.toMatchObject({status:404});expect((await analystQueue(analyst.id)).cases.some(r=>r.id===other.id)).toBe(false);
@@ -27,7 +27,7 @@ test("Analyst queue and retries surface safe validation failures without persist
   await processExtractionJob(await claimExtractionJob(queue),async()=>({raw,providerId:null}));
   await page.goto("/");await page.getByLabel("Account").selectOption("demo-analyst");await page.getByLabel("Password").fill(process.env.ANALYST_PASSWORD!);await page.getByRole("button",{name:"Sign in",exact:true}).click();await expect(page.getByText("Signed in as Analyst.",{exact:true})).toBeVisible();
   await expect(page).toHaveURL(/\/analyst$/);await expect(page.getByRole("heading",{name:"Analyst work queue"})).toBeVisible();
-  await page.goto("/applications/"+c.id);await expect(page.getByText("ENTITY_MISMATCH:",{exact:false})).toBeVisible();await expect(page.getByText("Resolve document processing blockers",{exact:true})).toBeVisible();
+  await page.goto("/applications/"+c.id);await expect(page.getByText("SOURCE_EVIDENCE_INVALID:",{exact:false})).toBeVisible();await expect(page.getByText("Resolve document processing blockers",{exact:true})).toBeVisible();
   await page.getByRole("button",{name:"Retry extraction",exact:true}).click();await expect(page.getByRole("status").filter({hasText:"Extraction queued"})).toBeVisible();
   await expect(page.getByText("Queued",{exact:true})).toBeVisible();
   await processExtractionJob(await claimExtractionJob(queue),async()=>({raw:await fixtureOutput("fixtures/shree-electricals/financials.pdf"),providerId:null}));

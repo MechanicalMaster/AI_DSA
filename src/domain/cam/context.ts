@@ -8,14 +8,14 @@ import { evaluatePolicy } from "../policy/engine";
 import { VarianceResult } from "../credit/variance";
 export const digest=(value:unknown)=>createHash("sha256").update(JSON.stringify(value)).digest("hex");
 export async function lockedCase(db:pg.Client,actorId:string,id:string,version?:number) {
-  const app=(await db.query("SELECT a.*,b.display_name FROM applications a JOIN borrowers b ON b.id=a.borrower_id WHERE a.id=$1 FOR UPDATE OF a",[id])).rows[0];
+  const app=(await db.query("SELECT a.*,COALESCE(a.business_name,b.display_name) AS display_name FROM applications a JOIN borrowers b ON b.id=a.borrower_id WHERE a.id=$1 FOR UPDATE OF a",[id])).rows[0];
   const actor=(await db.query("SELECT * FROM users WHERE id=$1 AND active",[actorId])).rows[0];
   if(!app||!actor||actor.role!=="ANALYST"||app.analyst_id!==actorId||app.tenant_id!==actor.tenant_id) throw new WorkflowError(404,"Case unavailable.");
   if(version!==undefined&&app.version!==version) throw new WorkflowError(409,"Case changed. Refresh before continuing.");
   return app;
 }
 export async function loadContext(db:pg.Client,id:string) {
-  const app=(await db.query("SELECT a.*,b.display_name FROM applications a JOIN borrowers b ON b.id=a.borrower_id WHERE a.id=$1",[id])).rows[0];
+  const app=(await db.query("SELECT a.*,COALESCE(a.business_name,b.display_name) AS display_name FROM applications a JOIN borrowers b ON b.id=a.borrower_id WHERE a.id=$1",[id])).rows[0];
   if(!app?.current_analysis_id) throw new WorkflowError(409,"Current analysis required.");
   const analysis=(await db.query("SELECT * FROM analyses WHERE id=$1 AND application_id=$2",[app.current_analysis_id,id])).rows[0];
   const current=await financialInput(db,id);

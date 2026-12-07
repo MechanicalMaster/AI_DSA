@@ -4,6 +4,8 @@ export function extractionDiagnostic(error:unknown) {
  const message=error instanceof Error?error.message:"";
  if(error instanceof ExtractionUnavailable)return {code:"PROVIDER_UNAVAILABLE",message:"The extraction provider is unavailable. Check model access and configuration before retrying."};
  if(message==="Document entity needs review")return {code:"ENTITY_MISMATCH",message:"The business named in this document does not match the application business. Check the profile and source PDF; retrying unchanged inputs will not resolve this."};
+ if(message==="Document entity unsupported by source")return {code:"SOURCE_EVIDENCE_INVALID",message:"The extracted document identity could not be verified in the source. Analyst review is required."};
+ if(message==="Confirmed GSTIN mismatch")return {code:"GSTIN_MISMATCH",message:"The GSTIN in the source report differs from the selected business GST registration. Select the correct registration or supply its report."};
  if(message==="GST Entity Profile needs review")return {code:"GST_IDENTITY_MISMATCH",message:"The GST Entity Profile does not match the independently confirmed business name and GSTIN. Verify both before retrying."};
  if(error instanceof ZodError)return {code:"SCHEMA_INVALID",message:"The model response did not match the required extraction structure. No extracted facts were saved."};
  if(/source evidence|Unsupported|source page|supplier row|supplier rank|Month missing|Fiscal period/i.test(message))return {code:"SOURCE_EVIDENCE_INVALID",message:"Extracted values could not be verified against the source pages. Review the searchable PDF and retry only after checking the source."};

@@ -52,14 +52,14 @@ test("two-year GST persists only annual totals, three suppliers per year and mat
   const file="fixtures/shree-electricals/gst-summary.pdf";
   const pages=await pdfPages(await readFile(file));
   const raw=await fixtureOutput(file);
-  const validate=(value:unknown=raw,identity:string|undefined="27AAAAA0000A1Z5")=>validateExtraction(value,pages,"Shree Electricals",identity);
+  const validate=(value:unknown=raw,identity:string|undefined="27ZZZPS0001D1Z5")=>validateExtraction(value,pages,"Shree Electricals",identity);
   assert.equal(pages.length,18);
   assert.equal(validate().fields.length,24);
   assert.equal(raw.fields.find(f=>f.key==="gst_supplier_1_name"&&f.period==="FY25")?.value,"Demo Copper Works");
   assert.equal(raw.fields.find(f=>f.key==="gst_supplier_1_name"&&f.period==="FY26")?.value,"Demo Switchgear Supply");
   assert.throws(()=>validateExtraction(raw,pages,"Shree Electricals"),/Entity Profile/);
-  assert.throws(()=>validate(raw,"27AAAAA9999A1Z5"),/Entity Profile/);
-  assert.throws(()=>validateExtraction(raw,pages,"Different borrower","27AAAAA0000A1Z5"),/entity/);
+  assert.throws(()=>validate(raw,"27AAAAA9999A1Z5"),/Confirmed GSTIN mismatch/);
+  assert.throws(()=>validateExtraction(raw,pages,"Different borrower","27ZZZPS0001D1Z5"),/entity/);
   assert.throws(()=>validate({...raw,fields:raw.fields.filter(f=>f.period!=="FY25")}),/Two consecutive/);
   assert.throws(()=>validate({...raw,fields:[...raw.fields,{key:"gst_supplies",period:"2025-04",value:"50",unit:"INR_LAKH",page:12,quote:"2025-04 50",confidence:1}]}));
   const replace=(key:string,change:object)=>({...raw,fields:raw.fields.map(f=>f.key===key&&f.period==="FY26"?{...f,...change}:f)});
@@ -68,7 +68,7 @@ test("two-year GST persists only annual totals, three suppliers per year and mat
   // Real, evidenced supplier rows must still form a descending, distinct top-three ranking.
   const swap={...raw,fields:raw.fields.map(f=>({...f,key:f.key.startsWith("gst_supplier_1_")?f.key.replace("_1_","_2_"):f.key.startsWith("gst_supplier_2_")?f.key.replace("_2_","_1_"):f.key}))};
   assert.throws(()=>validate(swap),/GST.*(rank|row)/);
-  const headerOnly={...raw,fields:raw.fields.map(f=>f.key==="gst_entity_gstin"?{...f,page:1,quote:"GSTIN 27AAAAA0000A1Z5"}:f)};
+  const headerOnly={...raw,fields:raw.fields.map(f=>f.key==="gst_entity_gstin"?{...f,page:1,quote:"GSTIN 27ZZZPS0001D1Z5"}:f)};
   assert.throws(()=>validate(headerOnly),/Entity Profile/);
 });
 
@@ -77,9 +77,9 @@ test("GST cell citations expand to a verified single ranked row and reject cross
   const file="fixtures/shree-electricals/gst-summary.pdf",pages=await pdfPages(await readFile(file));
   const raw=await fixtureOutput(file);
   const cells={...raw,fields:raw.fields.map(f=>f.key.startsWith("gst_supplier_")?{...f,quote:f.value!}:f)};
-  const validated=validateExtraction(cells,pages,"Shree Electricals","27AAAAA0000A1Z5");
+  const validated=validateExtraction(cells,pages,"Shree Electricals","27ZZZPS0001D1Z5");
   const row=validated.fields.find(f=>f.key==="gst_supplier_1_name"&&f.period==="FY25")!.quote;
   assert.match(row,/^1 Demo Copper Works\n27AAAAA0001A1Z5\n120$/);
   const wrong={...cells,fields:cells.fields.map(f=>f.key==="gst_supplier_1_gstin"&&f.period==="FY25"?{...f,value:"27AAAAA0002A1Z5",quote:"27AAAAA0002A1Z5"}:f)};
-  assert.throws(()=>validateExtraction(wrong,pages,"Shree Electricals","27AAAAA0000A1Z5"),/supplier row/);
+  assert.throws(()=>validateExtraction(wrong,pages,"Shree Electricals","27ZZZPS0001D1Z5"),/supplier row/);
 });

@@ -39,9 +39,8 @@ export const normalize = (s: string) => s.replace(/\s+/g," ").trim();
 const entityName = (s: string) => normalize(s).toLowerCase();
 export function validateExtraction(raw: unknown, pages: string[], borrower: string, confirmedGstin?: string) {
   const result = extractionSchema.parse(raw);
-  if (entityName(result.entity) !== entityName(borrower) ||
-      !pages.some(p => entityName(p).includes(entityName(result.entity))))
-    throw new Error("Document entity needs review");
+  if (!pages.some(p=>entityName(p).includes(entityName(result.entity))))throw new Error("Document entity unsupported by source");
+  if (entityName(result.entity)!==entityName(borrower))throw new Error("Document entity needs review");
   if (result.docType === "UNKNOWN" || (!result.fields.length && !result.bankStatement) || result.issues.length)
     throw new Error("Incomplete document needs review");
   if(result.bankStatement) {
@@ -102,6 +101,7 @@ function validateGst(result: Extraction, pages: string[], borrower: string, conf
   if (result.fields.some(f => !allowed.test(f.key))) throw new Error("GST field outside underwriting scope");
   const identity = (key: string) => result.fields.find(f => f.key === key && f.period === "CURRENT");
   const name = identity("gst_entity_name"), gstin = identity("gst_entity_gstin");
+  if(gstin?.value&&confirmedGstin&&gstin.value!==confirmedGstin&&name?.value&&name.page===gstin.page&&/Entity\s+Profile/i.test(pages[gstin.page-1])&&/GSTIN/i.test(gstin.quote))throw new Error("Confirmed GSTIN mismatch");
   if (!name?.value || !gstin?.value || !confirmedGstin || gstin.value !== confirmedGstin || name.page !== gstin.page ||
       !/Entity\s+Profile/i.test(pages[name.page-1]) || !/Trade\s+Name/i.test(name.quote) ||
       !/GSTIN/i.test(gstin.quote) || entityName(name.value) !== entityName(borrower) ||

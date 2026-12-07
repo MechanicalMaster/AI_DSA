@@ -271,3 +271,7 @@ Predixion refinement verification: full release regression passed fixture verifi
 
 
 Borrower onboarding refresh: [screen acceptance, explicit review handoff and guided voice](docs/BORROWER_UX.md). This is an explicitly requested extension of borrower presentation/input, with existing underwriting gates preserved.
+
+## Connected borrower profile amendment — 7 December 2026
+
+The user-authorized replacement of the numbered interview is specified in [docs/BORROWER_PROFILE_V2.md](docs/BORROWER_PROFILE_V2.md). It introduces labelled synthetic PAN/GST/people lookups, editable consented location, grouped funding and a reviewer/callback handoff while document processing continues. Saved sections collapse; borrowers can correct early-review information. Screen acceptance includes mobile/zoom/accessibility checks, explicit sourced mismatch guidance, pending receipts and protected approval states. The original eight-field/fully-processed borrower handoff criteria are superseded for this new screen only; existing credit and CAM acceptance gates remain unchanged.

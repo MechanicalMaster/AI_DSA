@@ -12,7 +12,7 @@ export default async function Queue() {
   try {
     const rows = (
       await db.query(
-        `SELECT f.id,f.application_id,f.status,b.display_name FROM credit_findings f
+        `SELECT f.id,f.application_id,f.status,COALESCE(a.business_name,b.display_name) AS display_name FROM credit_findings f
       JOIN applications a ON a.id=f.application_id JOIN borrowers b ON b.id=a.borrower_id
       WHERE a.tenant_id=$1 AND ($2='ADMIN' OR a.analyst_id=$3) AND f.status<>'RESOLVED' ORDER BY f.created_at`,
         [staff.tenantId, staff.role, staff.id],

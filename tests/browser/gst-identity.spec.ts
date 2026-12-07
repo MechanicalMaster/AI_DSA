@@ -35,11 +35,11 @@ test("independent staff identity confirmation, missing/mismatched GST review and
   expect(await gstIdentityReady(queue,id)).toBe(false);
   await page.goto("/");await page.getByLabel("Password").fill(process.env.ADMIN_PASSWORD!);await page.getByRole("button",{name:"Sign in"}).click();
   await expect(page.getByText("Signed in as Admin.")).toBeVisible();await page.goto("/applications/"+id);
-  await page.getByLabel("Confirmed borrower GSTIN",{exact:true}).fill("27AAAAA0000A1Z5");
+  await page.getByLabel("Confirmed borrower GSTIN",{exact:true}).fill("27ZZZPS0001D1Z5");
   await page.getByLabel("Independent confirmation source").fill("Synthetic borrower separately confirmed registration details.");
   await page.getByLabel("I confirmed this GSTIN independently").check();
   await page.getByRole("button",{name:"Confirm borrower GSTIN",exact:true}).click();
-  await expect(page.getByText("Confirmed GSTIN: 27AAAAA0000A1Z5",{exact:false})).toBeVisible();
+  await expect(page.getByText("Confirmed GSTIN: 27ZZZPS0001D1Z5",{exact:false})).toBeVisible();
   await page.screenshot({path:"/tmp/creditos-gst-identity.png",fullPage:true});
   await page.getByRole("button",{name:"Retry extraction",exact:true}).click();
   await expect.poll(async()=>(await db.jobs.findUniqueOrThrow({where:{id:job.id}})).status).toBe("PENDING");

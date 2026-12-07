@@ -40,7 +40,7 @@ export async function confirmProfileGstin(actorId:string,applicationId:string,ra
 export async function gstIdentityReady(db:pg.Client,applicationId:string) {
   const gstin=await confirmedGstin(db,applicationId);
   if(!gstin)return false;
-  const rows=(await db.query(`SELECT d.id,b.display_name,f.key,f.value_json FROM documents d
+  const rows=(await db.query(`SELECT d.id,COALESCE(a.business_name,b.display_name) AS display_name,f.key,f.value_json FROM documents d
     JOIN applications a ON a.id=d.application_id JOIN borrowers b ON b.id=a.borrower_id
     LEFT JOIN facts f ON f.evidence_id IN (SELECT id FROM evidence WHERE document_id=d.id) AND f.origin='EXTRACTED' AND f.period='CURRENT'
     WHERE d.application_id=$1 AND d.type='GST' AND d.status='READY' AND d.extraction_status='PARSED'

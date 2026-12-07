@@ -11,6 +11,7 @@ import { currentFinancials } from "../../src/domain/financials/snapshots";
 const screenshot = (page: Page, name: string) =>
   page.screenshot({ path: `/tmp/creditos-ux-${name}.png`, fullPage: false });
 async function noOverflow(page: Page) {
+  if(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth))console.log("Overflow bounds",await page.evaluate(()=>[...document.querySelectorAll("body *")].map(e=>({tag:e.tagName,cls:e.className,right:e.getBoundingClientRect().right,width:e.getBoundingClientRect().width})).filter(e=>e.right>innerWidth+1).slice(-20)));
   expect(
     await page.evaluate(
       () => document.documentElement.scrollWidth <= innerWidth,
@@ -219,7 +220,7 @@ test("UX verified borrower remains private and usable at 360px, 390px and enlarg
     await page.setViewportSize({ width, height: 844 });
     await noOverflow(page);
     await expect(
-      page.getByRole("button", { name: "Save and continue" }),
+      page.getByRole("button", { name: "Look up demo PAN" }),
     ).toBeVisible();
     const heights = await page
       .locator("button:visible")
@@ -235,9 +236,9 @@ test("UX verified borrower remains private and usable at 360px, 390px and enlarg
   await noOverflow(page);
   await page.evaluate(() => (document.documentElement.style.zoom = "1"));
   await page
-    .getByLabel("PDF document")
+    .getByLabel("FINANCIALS PDF")
     .setInputFiles("fixtures/shree-electricals/financials.pdf");
-  await page.getByRole("button", { name: "Upload PDF", exact: true }).click();
+  await page.locator(".journey-documents article").first().getByRole("button", { name: "Upload PDF", exact: true }).click();
   await expect(
     page
       .getByRole("status")

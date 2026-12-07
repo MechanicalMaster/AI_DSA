@@ -18,7 +18,7 @@ test("A10 workbench persists reviewed inputs, coalesces jobs and preserves immut
   const admin=await db.user.findUniqueOrThrow({where:{authSubject:"demo-admin"}});
   const analyst=await db.user.findUniqueOrThrow({where:{authSubject:"demo-analyst"}});
   const app=await createCase(admin.id,{requestId:randomUUID(),name:"Shree Electricals"});
- await confirmProfileGstin(admin.id,app,{expectedVersion:1,requestId:randomUUID(),gstin:"27AAAAA0000A1Z5",source:"Synthetic borrower registration confirmed independently for test."});
+ await confirmProfileGstin(admin.id,app,{expectedVersion:1,requestId:randomUUID(),gstin:"27ZZZPS0001D1Z5",source:"Synthetic borrower registration confirmed independently for test."});
   const queue=await jobConnection();
   const drain=async()=>{
     for(let job=await claimFinancialJob(queue);job;job=await claimFinancialJob(queue)) await processFinancialJob(job);
