@@ -72,7 +72,6 @@ try {
     STORAGE_ROOT: resolve(folder, "storage"),
     REPLAY_EXTRACTION_DIR: resolve(folder, "extraction"),
     REPLAY_CAM_DIR: resolve(folder, "cam"),
-    TEST_EMAIL_ALLOWLIST: "borrower@example.test,lender@example.test",
   };
   const path = resolve(folder, ".env");
   const keys = [
@@ -88,7 +87,6 @@ try {
     "STORAGE_ROOT",
     "REPLAY_EXTRACTION_DIR",
     "REPLAY_CAM_DIR",
-    "TEST_EMAIL_ALLOWLIST",
   ];
   await writeFile(
     path,

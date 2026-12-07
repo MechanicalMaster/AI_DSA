@@ -1,7 +1,7 @@
 import pg from "pg";
 import { randomUUID } from "node:crypto";
 import { z } from "zod";
-import { allowedRecipient, emailPrerequisites } from "../../adapters/email";
+import { allowedRecipient, emailPrerequisites, emailSetupMessage } from "../../adapters/email";
 import { replayConfig } from "../../server/config";
 import { WorkflowError } from "../../workflows/transition";
 import { transaction, event } from "../cam/service";
@@ -127,10 +127,10 @@ export async function issueInvitation(
     try {
       email = allowedRecipient(input.email);
       emailPrerequisites();
-    } catch {
+    } catch (error) {
       throw new WorkflowError(
         422,
-        "Configure the exact test-mailbox allowlist and email prerequisites.",
+        emailSetupMessage(error),
       );
     }
     if (

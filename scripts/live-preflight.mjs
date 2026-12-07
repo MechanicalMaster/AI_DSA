@@ -25,7 +25,6 @@ export function preflight(env = process.env, profile = "web-demo") {
       emailKey: Boolean(env.EMAIL_API_KEY),
       emailWebhookSecret: Boolean(env.EMAIL_WEBHOOK_SECRET),
       verifiedSender: Boolean(env.EMAIL_FROM),
-      exactEmailAllowlist: Boolean(env.TEST_EMAIL_ALLOWLIST),
       httpsInvitations: env.APP_BASE_URL?.startsWith("https://") === true,
     });
   return {

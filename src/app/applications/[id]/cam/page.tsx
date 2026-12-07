@@ -275,7 +275,7 @@ export default async function Cam({
                     : "Replay approved CAM submission"
                 }
                 fields={[
-                  { key: "recipient", label: "Allowlisted test recipient" },
+                  { key: "recipient", label: "Recipient email" },
                 ]}
               />
             )}

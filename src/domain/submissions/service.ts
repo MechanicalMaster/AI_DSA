@@ -2,7 +2,7 @@ import pg from "pg";
 import { createHash,randomUUID } from "node:crypto";
 import { readFile } from "node:fs/promises";
 import { z } from "zod";
-import { allowedRecipient,emailPrerequisites } from "../../adapters/email";
+import { allowedRecipient,emailPrerequisites,emailSetupMessage } from "../../adapters/email";
 import { objectPath } from "../../adapters/private-storage";
 import { WorkflowError } from "../../workflows/transition";
 import { requireCurrentApproval } from "../credit/review";
@@ -20,7 +20,7 @@ export async function sendPrerequisites(db:pg.Client,actorId:string,camId:string
  const signoff=(await db.query("SELECT * FROM cam_signoffs WHERE approval_id=$1 AND cam_id=$2",[approval.id,cam.id])).rows[0];
  const consent=await latestConsent(db,app.id);
  if(!signoff||signoff.consent_id!==consent.id||consent.id!==consentId)throw new WorkflowError(409,"Sharing consent changed; approve the current revision again.");
- try{allowedRecipient(recipient);emailPrerequisites();}catch{throw new WorkflowError(422,"Configure the exact test recipient allowlist and email prerequisites.");}
+ try{allowedRecipient(recipient);emailPrerequisites();}catch(error){throw new WorkflowError(422,emailSetupMessage(error));}
  if(mode==="live"&&(process.env.MODE!=="live"||cam.mode!=="live"||context.input.facts.some(f=>f.sourceMode!=="live")))throw new WorkflowError(422,"Live submission requires live model/extraction artifacts.");
  const pdf=await readFile(objectPath(cam.object_key));
  if(createHash("sha256").update(pdf).digest("hex")!==cam.sha256)throw new WorkflowError(409,"Approved PDF integrity check failed.");

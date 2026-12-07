@@ -21,7 +21,7 @@ test("forwarded IP headers are ignored unless a trusted proxy is explicitly conf
 test("auth mail replay makes no network call; live mail has a fixed single recipient, no attachment and stable key",async()=>{
  const before={...process.env},fetchBefore=globalThis.fetch;let calls=0;
  try{
-  Object.assign(process.env,{MODE:"replay",TEST_EMAIL_ALLOWLIST:"borrower@example.test"});globalThis.fetch=async()=>{throw new Error("Replay must not send");};
+  Object.assign(process.env,{MODE:"replay"});globalThis.fetch=async()=>{throw new Error("Replay must not send");};
   const invite={id:"test-id",recipient:"borrower@example.test",mode:"replay" as const,body:{kind:"INVITATION" as const,token:opaqueToken()}};
   assert.equal((await authEmailAdapter(invite)).mode,"replay");
   Object.assign(process.env,{MODE:"live",LLM_API_KEY:"injected",LLM_MODEL:"injected",EMAIL_API_KEY:"injected",EMAIL_WEBHOOK_SECRET:"whsec_test",EMAIL_FROM:"sender@example.test",APP_BASE_URL:"https://creditos.example.test"});

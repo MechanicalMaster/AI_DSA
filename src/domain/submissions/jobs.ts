@@ -53,7 +53,7 @@ export async function processSubmissionJob(job:{id:string;lease_token:string},ad
    if(!owned)return;
    const rejected=error instanceof EmailRejected,canRetry=rejected&&error.retryable&&owned.attempt<3;
    const status=!dispatched?"CANCELLED":rejected?(canRetry?"PENDING":"FAILED"):"UNKNOWN_DELIVERY";
-   const issue=!dispatched?"Current send prerequisites failed. Review approval, consent, allowlist and artifact.":rejected?"Provider explicitly rejected this request.":"Provider acceptance is uncertain. Reconcile manually; do not resend.";
+   const issue=!dispatched?"Current send prerequisites failed. Review approval, consent, recipient and artifact.":rejected?"Provider explicitly rejected this request.":"Provider acceptance is uncertain. Reconcile manually; do not resend.";
    await tx.query("UPDATE submissions SET status=$1,issue=$2,updated_at=now() WHERE id::text=$3 AND status IN ('PENDING','SENDING')",[status,issue,owned.payload.submissionId]);
    if(status==="UNKNOWN_DELIVERY")await tx.query("INSERT INTO manual_tasks(id,application_id,kind) SELECT $1,application_id,'UNKNOWN_EMAIL_DELIVERY' FROM submissions WHERE id::text=$2 ON CONFLICT DO NOTHING",[randomUUID(),owned.payload.submissionId]);
    await tx.query("UPDATE jobs SET status=$1,last_error=$2,lease_token=NULL,lease_until=NULL,run_after=now()+interval '30 seconds' WHERE id=$3",[canRetry?"PENDING":"MANUAL_REVIEW",issue,job.id]);

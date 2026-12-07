@@ -27,8 +27,8 @@ test("A14/A16/A17 approved attachment, duplicate suppression, uncertain delivery
   await approveCam(c.analyst.id,cam.id,{expectedVersion:(await c.state()).version,requestId:randomUUID(),sha256:cam.sha256,consentId:consent.consentId});
   const input={...command(),consentId:consent.consentId,expectedVersion:(await c.state()).version};
   await expect(requestSubmission(c.admin.id,cam.id,input)).rejects.toMatchObject({status:404});
-  await expect(requestSubmission(c.analyst.id,cam.id,{...input,recipient:"attacker@example.test"})).rejects.toMatchObject({status:422});
-  await page.goto("/applications/"+c.id+"/cam");await page.getByLabel("Allowlisted test recipient").fill(input.recipient);
+  await expect(requestSubmission(c.analyst.id,cam.id,{...input,recipient:"not-an-email"})).rejects.toThrow();
+  await page.goto("/applications/"+c.id+"/cam");await page.getByLabel("Recipient email").fill(input.recipient);
   await page.getByRole("button",{name:"Replay approved CAM submission",exact:true}).click();
   await expect.poll(async()=>Number((await queue.query("SELECT count(*) FROM submissions WHERE application_id=$1",[c.id])).rows[0].count)).toBe(1);
   const submitted=await requestSubmission(c.analyst.id,cam.id,input);

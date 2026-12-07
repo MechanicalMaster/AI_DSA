@@ -18,7 +18,7 @@ test("A06/A18 invitation email, OTP, persistent resume, role/case isolation and 
  try {
   await page.goto("/");await page.getByLabel("Password").fill(process.env.ADMIN_PASSWORD!);await page.getByRole("button",{name:"Sign in"}).click();await expect(page.getByText("Signed in as Admin.")).toBeVisible();
   await page.goto("/applications/"+id+"/invitation");
-  await page.getByLabel("Confirmed allowlisted borrower email").fill("borrower@example.test");
+  await page.getByLabel("Confirmed borrower email").fill("borrower@example.test");
   await page.getByLabel("I confirmed this email",{exact:false}).check();await page.getByLabel("The test participant explicitly permitted",{exact:false}).check();
   await page.getByLabel("Invitation consent source and scope").fill("Synthetic test participant confirmed this mailbox and expressly permitted a secure invitation for this case.");
   await page.getByRole("button",{name:"Create and send invitation"}).click();
@@ -79,7 +79,7 @@ test("OTP expiry, five-attempt cap, resend supersession, persistent rate limits 
  const input=()=>({email:"borrower@example.test",emailConfirmed:true,inviteConsent:true,consentNote:"Explicit synthetic invitation consent and mailbox confirmation recorded for this case.",expectedVersion:0,requestId:randomUUID()});
  try {
   await expect(issueInvitation(analyst.id,id,{...input(),expectedVersion:(await state()).version})).rejects.toMatchObject({status:404});
-  await expect(issueInvitation(admin.id,id,{...input(),email:"unapproved@example.test",expectedVersion:(await state()).version})).rejects.toMatchObject({status:422});
+  await expect(issueInvitation(admin.id,id,{...input(),email:"not-an-email",expectedVersion:(await state()).version})).rejects.toThrow();
   await expect(issueInvitation(admin.id,id,{...input(),inviteConsent:false,expectedVersion:(await state()).version})).rejects.toThrow();
   const command={...input(),expectedVersion:(await state()).version};const issued=await issueInvitation(admin.id,id,command);expect((await issueInvitation(admin.id,id,command)).invitationId).toBe(issued.invitationId);
   const invitationMail=(await queue.query("SELECT * FROM auth_mail WHERE invitation_id=$1",[issued.invitationId])).rows[0];
@@ -136,7 +136,7 @@ test("invitation reissue revokes old credentials; uncertain/expired dispatch and
   await processAuthMailJob(abandoned,async()=>{calls++;return {providerId:randomUUID(),mode:"replay"};});expect(calls).toBe(1);
   expect((await queue.query("SELECT status FROM auth_mail WHERE invitation_id=$1",[second.invitationId])).rows[0].status).toBe("UNKNOWN_DELIVERY");
   const third=await issue();
-  // Isolated corruption fixture: even another allowlisted recipient cannot receive this invitation's credential.
+  // Isolated corruption fixture: another valid recipient cannot receive this invitation's credential.
   await queue.query("UPDATE auth_mail SET recipient='lender@example.test' WHERE invitation_id=$1",[third.invitationId]);
   await processAuthMailJob(await claimAuthMailJob(queue),async()=>{calls++;return {providerId:randomUUID(),mode:"replay"};});expect(calls).toBe(1);
   expect((await queue.query("SELECT status FROM auth_mail WHERE invitation_id=$1",[third.invitationId])).rows[0].status).toBe("CANCELLED");

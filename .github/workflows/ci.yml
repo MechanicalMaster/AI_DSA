@@ -52,7 +52,6 @@ jobs:
       PLAYWRIGHT_CHANNEL: chromium
       PDF_BROWSER_CHANNEL: chromium
       NEXT_TELEMETRY_DISABLED: "1"
-      TEST_EMAIL_ALLOWLIST: borrower@example.test,lender@example.test
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
       - uses: pnpm/action-setup@f40ffcd9367d9f12939873eb1018b921a783ffaa # v4

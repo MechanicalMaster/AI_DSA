@@ -58,7 +58,7 @@ export default async function InviteAdmin({
             body={{ expectedVersion: app.version }}
             label="Create and send invitation"
             fields={[
-              { key: "email", label: "Confirmed allowlisted borrower email" },
+              { key: "email", label: "Confirmed borrower email" },
               {
                 key: "emailConfirmed",
                 label:

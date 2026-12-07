@@ -429,7 +429,7 @@ test("fresh web-demo lead to approved CAM replay submission keeps one case witho
       )
       .toBe("CAM_APPROVED");
     await page
-      .getByLabel("Allowlisted test recipient")
+      .getByLabel("Recipient email")
       .fill("lender@example.test");
     await page
       .getByRole("button", { name: "Replay approved CAM submission" })

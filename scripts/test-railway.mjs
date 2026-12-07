@@ -33,7 +33,7 @@ try {
   await writeFile(join(directory, "db.env"), `POSTGRES_USER=creditos\nPOSTGRES_DB=railway\nPOSTGRES_PASSWORD=${secrets.POSTGRES_PASSWORD}\n`, { mode: 0o600 });
   const env = { ...secrets, DATABASE_PROVIDER: "postgres", DATABASE_URL: `postgresql://creditos:${secrets.POSTGRES_PASSWORD}@${postgres}:5432/railway`,
     APP_BASE_URL: "https://demo.example.test", PORT: "8080", MODE: "replay", VOICE_MODE: "replay", DEMO_BOOTSTRAP: "1",
-    RAILWAY_VOLUME_MOUNT_PATH: "/data", TEST_EMAIL_ALLOWLIST: "borrower@example.test,lender@example.test" };
+    RAILWAY_VOLUME_MOUNT_PATH: "/data" };
   await writeFile(join(directory, "app.env"), Object.entries(env).filter(([key]) => key !== "POSTGRES_PASSWORD").map(([k, v]) => `${k}=${v}`).join("\n") + "\n", { mode: 0o600 });
   docker(["network", "create", network]);
   docker(["volume", "create", volume]);

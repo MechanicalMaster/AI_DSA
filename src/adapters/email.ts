@@ -1,15 +1,18 @@
 import { z } from "zod";
 export const recipientSchema=z.email().max(254).refine(v=>v===v.trim()&&!/[\r\n,;<>]/.test(v));
-export function allowedRecipient(raw:string,env:Record<string,string|undefined>=process.env) {
- const recipient=recipientSchema.parse(raw).toLowerCase();
- const allowed=(env.TEST_EMAIL_ALLOWLIST??"").split(",").map(s=>s.trim().toLowerCase()).filter(Boolean);
- if(!allowed.length||!allowed.every(s=>recipientSchema.safeParse(s).success)||!allowed.includes(recipient)) throw new Error("Recipient is not an exact allowlisted test mailbox");
- return recipient;
+export class EmailConfigurationError extends Error {}
+export function allowedRecipient(raw:string) {
+ if(!recipientSchema.safeParse(raw).success)throw new Error("Enter one valid recipient email address.");
+ return raw.toLowerCase();
+}
+export function emailSetupMessage(error:unknown) {
+ return error instanceof EmailConfigurationError ? error.message : "Enter one valid recipient email address.";
 }
 export function emailPrerequisites(env:Record<string,string|undefined>=process.env) {
  if(env.MODE!=="live")return;
- if(!env.EMAIL_API_KEY||!env.EMAIL_WEBHOOK_SECRET||!env.EMAIL_FROM||!recipientSchema.safeParse(env.EMAIL_FROM).success) throw new Error("Live email requires Resend API key, webhook secret and verified EMAIL_FROM mailbox");
- if(!(env.TEST_EMAIL_ALLOWLIST??"").trim()) throw new Error("Live email requires a test mailbox allowlist");
+ const missing=[!env.EMAIL_API_KEY?.trim()?"EMAIL_API_KEY":null,!env.EMAIL_WEBHOOK_SECRET?.trim()?"EMAIL_WEBHOOK_SECRET":null,!env.EMAIL_FROM?.trim()?"EMAIL_FROM":null].filter(Boolean);
+ if(missing.length)throw new EmailConfigurationError("Configure "+missing.join(", ")+" in .env, then restart the app and worker.");
+ if(!recipientSchema.safeParse(env.EMAIL_FROM).success)throw new EmailConfigurationError("EMAIL_FROM must be one verified sender mailbox, without a display name.");
 }
 export type EmailInput={submissionId:string;applicationId:string;revision:number;recipient:string;sha256:string;pdf:Buffer;idempotencyKey:string;mode:"live"|"replay"};
 export type EmailAdapter=(input:EmailInput)=>Promise<{providerId:string;mode:"live"|"replay"}>;

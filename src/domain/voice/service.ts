@@ -5,7 +5,7 @@ import { z } from "zod";
 import { transaction, event } from "../cam/service";
 import { queueAuthMail } from "../borrower/service";
 import { authHash, opaqueToken } from "../borrower/crypto";
-import { allowedRecipient, emailPrerequisites } from "../../adapters/email";
+import { allowedRecipient, emailPrerequisites, emailSetupMessage } from "../../adapters/email";
 import {
   voiceMode,
   voicePrerequisites,
@@ -250,10 +250,10 @@ async function inviteIn(db: pg.Client, call: any, lead: any) {
   try {
     email = allowedRecipient(call.confirmed_email);
     emailPrerequisites();
-  } catch {
+  } catch (error) {
     throw new WorkflowError(
       422,
-      "Invitation not queued: configure the exact test-email allowlist and sender prerequisites.",
+      "Invitation not queued: " + emailSetupMessage(error),
     );
   }
   const existing = (
