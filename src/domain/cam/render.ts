@@ -67,7 +67,7 @@ export function camHtml(
     ["Accepted explanation", "Adjustment INR", "Residual INR", "Evidence"],
     c.resolutions
       .filter((r) => r.basis_hash === c.assessment?.basisHash)
-      .map((r) => [r.reason, r.adjustment_inr, r.residual_inr, r.evidence_id]),
+      .map((r) => [r.reason+(r.resolution_method==='COMMENT'?' (analyst comment; variance acknowledged, not numerically reconciled)':''), r.adjustment_inr??'Not applicable', r.residual_inr??'Not reconciled', r.evidence_id]),
   )}
   <h2>Historical cash</h2>${table(
     ["Month", "Opening", "Credits", "Debits", "Closing", "Net"],

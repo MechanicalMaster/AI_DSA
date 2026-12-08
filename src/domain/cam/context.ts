@@ -24,7 +24,7 @@ export async function loadContext(db:pg.Client,id:string) {
     WHERE e.analysis_id=$1 AND e.application_id=$2 AND p.id=(SELECT id FROM policies ORDER BY version DESC,published_at DESC LIMIT 1)`,[analysis.id,id])).rows[0];
   if(!evaluation||evaluation.decision!=="PASS") throw new WorkflowError(422,"Current policy must pass.");
   const assessment=(await db.query("SELECT result_json FROM credit_assessments WHERE analysis_id=$1",[analysis.id])).rows[0]?.result_json as VarianceResult;
-  const resolutions=(await db.query("SELECT id,reason,evidence_id,adjustment_inr::text,residual_inr::text,basis_hash FROM query_resolutions WHERE application_id=$1 ORDER BY created_at,id",[id])).rows;
+  const resolutions=(await db.query("SELECT id,reason,resolution_method,evidence_id,adjustment_inr::text,residual_inr::text,basis_hash FROM query_resolutions WHERE application_id=$1 ORDER BY created_at,id",[id])).rows;
   const evidence=(await db.query(`SELECT e.id,e.document_id AS "documentId",(e.locator->>'page')::int AS page,e.quote,e.source_hash AS "sourceHash"
     FROM evidence e JOIN documents d ON d.id=e.document_id AND d.application_id=e.application_id
     WHERE e.application_id=$1 AND d.status='READY' AND d.extraction_status='PARSED' AND d.sha256=e.source_hash

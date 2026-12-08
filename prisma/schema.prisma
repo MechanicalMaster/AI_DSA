@@ -392,6 +392,7 @@ model manual_tasks {
 
 /// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
 model query_resolutions {
+  resolution_method String @default("DOCUMENT")
   id                 String         @id @db.Uuid
   query_id           String         @db.Uuid
   application_id     String         @db.Uuid
@@ -399,13 +400,13 @@ model query_resolutions {
   reason             String
   evidence_id        String         @db.Uuid
   source_hash        String
-  adjustment_fact_id String         @db.Uuid
-  adjustment_inr     Decimal        @db.Decimal(20, 2)
-  residual_inr       Decimal        @db.Decimal(20, 2)
+  adjustment_fact_id String?         @db.Uuid
+  adjustment_inr     Decimal?        @db.Decimal(20, 2)
+  residual_inr       Decimal?        @db.Decimal(20, 2)
   actor_id           String         @db.Uuid
   created_at         DateTime       @default(now()) @db.Timestamptz(6)
   users              User           @relation(fields: [actor_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
-  facts              facts          @relation(fields: [adjustment_fact_id, application_id], references: [id, application_id], onDelete: NoAction, onUpdate: NoAction)
+  facts              facts?          @relation(fields: [adjustment_fact_id, application_id], references: [id, application_id], onDelete: NoAction, onUpdate: NoAction)
   applications       applications   @relation(fields: [application_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
   evidence           evidence       @relation(fields: [evidence_id, application_id], references: [id, application_id], onDelete: NoAction, onUpdate: NoAction)
   credit_queries     credit_queries @relation(fields: [query_id], references: [id], onDelete: NoAction, onUpdate: NoAction)

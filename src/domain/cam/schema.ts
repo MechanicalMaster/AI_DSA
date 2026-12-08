@@ -18,3 +18,6 @@ export function validateNarrative(raw:unknown,evidence:EvidenceRef[]) {
   }
   return result;
 }
+
+/** The model selects evidence; source quotation text comes from the stored source. */
+export function bindNarrativeSources(raw:unknown,evidence:EvidenceRef[]){const result=narrativeSchema.parse(raw);for(const section of result.sections)for(const claim of section.claims){if(claim.kind!=='SOURCE')continue;const sources=claim.evidenceIds.map(id=>evidence.find(e=>e.id===id));if(!sources.length||sources.some(s=>!s))throw new Error('Foreign or missing evidence');const source=sources.find(s=>s!.quote.includes(claim.text))??sources[0];if(!source||source.quote.length>1200)throw new Error('Source quotation exceeds narrative limit');claim.text=source.quote;claim.evidenceIds=[source.id];}return result;}

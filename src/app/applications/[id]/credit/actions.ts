@@ -12,7 +12,7 @@ export async function resolve(form:FormData) {
   const staff=await staffFromTicket((await cookies()).get("staff")?.value);
   if(!staff) redirect("/");
   try {
-    await resolveQuery(staff.id,String(form.get("queryId")),{reason:String(form.get("reason")),evidenceId:String(form.get("evidenceId")),expectedVersion:Number(form.get("expectedVersion"))});
+    await resolveQuery(staff.id,String(form.get("queryId")),{reason:String(form.get("reason")),evidenceId:form.get("evidenceId")?String(form.get("evidenceId")):undefined,expectedVersion:Number(form.get("expectedVersion"))});
   } catch {redirect("/applications/"+appId+"/credit?status=failed");}
   revalidatePath("/applications/"+appId+"/credit");
   redirect("/applications/"+appId+"/credit?status=resolved");

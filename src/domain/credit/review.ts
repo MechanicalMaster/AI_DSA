@@ -1,6 +1,6 @@
 import { gstIdentityReady } from "../applications/gst-identity";
 import pg from "pg";
-import { randomUUID } from "node:crypto";
+import { randomUUID,createHash } from "node:crypto";
 import { Prisma } from "../../generated/prisma/client";
 import { z } from "zod";
 import { jobConnection } from "../../workflows/document-jobs";
@@ -21,10 +21,8 @@ async function rawVariance(db:pg.Client,applicationId:string) {
 async function validResolution(db:pg.Client,findingId:string,basisHash:string) {
   return (await db.query(`SELECT r.* FROM query_resolutions r JOIN credit_queries q ON q.id=r.query_id
     JOIN evidence e ON e.id=r.evidence_id AND e.application_id=r.application_id
-    JOIN documents d ON d.id=e.document_id AND d.application_id=r.application_id
-    WHERE q.finding_id=$1 AND r.basis_hash=$2 AND r.source_hash=d.sha256 AND e.source_hash=d.sha256
-    AND d.status='READY' AND d.extraction_status='PARSED'
-    AND NOT EXISTS(SELECT 1 FROM documents newer WHERE newer.replaces_id=d.id)
+    LEFT JOIN documents d ON d.id=e.document_id AND d.application_id=r.application_id
+    WHERE q.finding_id=$1 AND r.basis_hash=$2 AND ((r.resolution_method='COMMENT' AND e.source_kind='INTERACTION' AND e.source_hash=r.source_hash) OR (r.resolution_method='DOCUMENT' AND r.source_hash=d.sha256 AND e.source_hash=d.sha256 AND d.status='READY' AND d.extraction_status='PARSED' AND NOT EXISTS(SELECT 1 FROM documents newer WHERE newer.replaces_id=d.id)))
     ORDER BY r.created_at DESC LIMIT 1`,[findingId,basisHash])).rows[0];
 }
 
@@ -37,7 +35,7 @@ export async function syncCreditReview(db:pg.Client,applicationId:string,analysi
   if(!finding && variance.status==="MATERIAL") {
     finding=(await db.query(`INSERT INTO credit_findings(id,application_id,fingerprint,analysis_id,basis_hash,status)
       VALUES($1,$2,$3,$4,$5,'OPEN') RETURNING *`,[randomUUID(),applicationId,fingerprint,analysisId,variance.basisHash])).rows[0];
-    await db.query("INSERT INTO credit_queries(id,finding_id,question) VALUES($1,$2,$3)",[randomUUID(),finding.id,"Explain the GST/accounting revenue basis difference and provide a reconciliation PDF. Internal analyst query; external communication requires a separate approved action."]);
+    await db.query("INSERT INTO credit_queries(id,finding_id,question) VALUES($1,$2,$3)",[randomUUID(),finding.id,"Explain the GST/accounting revenue basis difference. Resolve with an analyst comment or optional reconciliation PDF. Internal analyst query; external communication requires a separate approved action."]);
   }
   if(finding) {
     const resolution=await validResolution(db,finding.id,variance.basisHash);
@@ -52,7 +50,7 @@ export async function syncCreditReview(db:pg.Client,applicationId:string,analysi
 }
 
 export async function resolveQuery(actorId:string,queryId:string,raw:unknown) {
-  const input=z.object({reason:z.string().trim().min(10).max(2000),evidenceId:z.uuid(),expectedVersion:z.number().int().positive()}).strict().parse(raw);
+  const input=z.object({reason:z.string().trim().min(10).max(2000),evidenceId:z.uuid().optional(),expectedVersion:z.number().int().positive()}).strict().parse(raw);
   z.uuid().parse(queryId);
   const db=await jobConnection();
   try {
@@ -70,6 +68,7 @@ export async function resolveQuery(actorId:string,queryId:string,raw:unknown) {
     const finding=(await db.query("SELECT fingerprint FROM credit_findings WHERE id=$1",[query.finding_id])).rows[0];
     if(!assessment||assessment.basisHash!==variance.basisHash||finding.fingerprint!=="GST_REVENUE/"+variance.period)
       throw new WorkflowError(409,"Wait for a current comparison before resolving.");
+    if(input.evidenceId){
     const adjustment=(await db.query(`SELECT f.*,d.sha256 FROM facts f
       JOIN evidence e ON e.id=f.evidence_id AND e.application_id=f.application_id
       JOIN documents d ON d.id=e.document_id AND d.application_id=f.application_id
@@ -87,11 +86,16 @@ export async function resolveQuery(actorId:string,queryId:string,raw:unknown) {
     await db.query(`INSERT INTO query_resolutions(id,query_id,application_id,basis_hash,reason,evidence_id,source_hash,adjustment_fact_id,adjustment_inr,residual_inr,actor_id)
       VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,0,$10) ON CONFLICT(query_id,basis_hash,evidence_id) DO NOTHING`,
       [randomUUID(),queryId,app.id,variance.basisHash,input.reason,input.evidenceId,adjustment.sha256,adjustment.id,amount.toFixed(2),actorId]);
+    }else{
+      const evidenceId=randomUUID(),resolutionId=randomUUID(),hash=createHash('sha256').update(JSON.stringify({queryId,basisHash:variance.basisHash,actorId,reason:input.reason})).digest('hex');
+      await db.query("INSERT INTO evidence(id,application_id,source_kind,source_id,source_hash,locator,quote) VALUES($1,$2,'INTERACTION',$3,$4,$5,$6)",[evidenceId,app.id,resolutionId,hash,{schemaVersion:1,resolutionMethod:'COMMENT',actorId,queryId},input.reason]);
+      await db.query("INSERT INTO query_resolutions(id,query_id,application_id,basis_hash,reason,evidence_id,source_hash,actor_id,resolution_method) VALUES($1,$2,$3,$4,$5,$6,$7,$8,'COMMENT')",[resolutionId,queryId,app.id,variance.basisHash,input.reason,evidenceId,hash,actorId]);
+    }
     await db.query("UPDATE credit_findings SET status='RESOLVED',basis_hash=$1,version=version+1 WHERE id=$2",[variance.basisHash,query.finding_id]);
     await db.query("UPDATE applications SET version=version+1,current_analysis_id=NULL WHERE id=$1",[app.id]);
-    const eventId=randomUUID(),key="query-resolved/"+queryId+"/"+variance.basisHash+"/"+input.evidenceId;
+    const eventId=randomUUID(),key="query-resolved/"+queryId+"/"+variance.basisHash+"/"+(input.evidenceId??randomUUID());
     await db.query(`INSERT INTO workflow_events(id,application_id,actor_id,type,correlation_id,payload,idempotency_key)
-      VALUES($1,$2,$3,'query.resolved',$4,$5,$6) ON CONFLICT DO NOTHING`,[eventId,app.id,actorId,randomUUID(),{schemaVersion:1,queryId,evidenceId:input.evidenceId},key]);
+      VALUES($1,$2,$3,'query.resolved',$4,$5,$6) ON CONFLICT DO NOTHING`,[eventId,app.id,actorId,randomUUID(),{schemaVersion:2,queryId,evidenceId:input.evidenceId??null,resolutionMethod:input.evidenceId?'DOCUMENT':'COMMENT'},key]);
     await db.query(`INSERT INTO jobs(id,event_id,type,payload,idempotency_key)
       SELECT $1,id,'analysis.requested',$2,$3 FROM workflow_events WHERE idempotency_key=$3 ON CONFLICT DO NOTHING`,[randomUUID(),{schemaVersion:1,applicationId:app.id},key]);
     await db.query("COMMIT");

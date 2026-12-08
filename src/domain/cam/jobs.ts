@@ -41,9 +41,9 @@ export async function processCamJob(job:{id:string;lease_token:string;payload:un
         [runId,payload.applicationId,process.env.MODE==="live"?process.env.LLM_MODEL??"unconfigured":"explicit-replay",process.env.MODE==="live"?"live":"replay",camPromptVersion,digest(prepared.context)]);
       let validated:Narrative|undefined;
       for(let attempt=0;attempt<2;attempt++) {
-        const output=await adapter({hash:digest(prepared.context),context:prepared.context,retry:attempt>0});
+        try{const output=await adapter({hash:digest(prepared.context),context:prepared.context,retry:attempt>0});
         await db.query("UPDATE model_runs SET provider_id=$1 WHERE id=$2",[output.providerId,runId]);
-        try{validated=validateNarrative(output.raw,prepared.context.evidence);break;}catch{if(attempt===1)throw new Error("CAM narrative validation failed");}
+        validated=validateNarrative(output.raw,prepared.context.evidence);break;}catch(error){if(attempt===1)throw error;}
       }
       narrative=validated!;
     }
@@ -64,8 +64,11 @@ export async function processCamJob(job:{id:string;lease_token:string;payload:un
       await event(tx,app.id,payload.actorId,"cam.generated","cam-generated/"+job.id,{schemaVersion:1,camId,revision:prepared.revision,sha256,mode:process.env.MODE==="live"?"live":"replay"});
       await tx.query("UPDATE jobs SET status='SUCCEEDED',lease_token=NULL,lease_until=NULL WHERE id=$1",[job.id]);
     });
-  } catch {
-    if(runId) await db.query("UPDATE model_runs SET status='ERROR',duration_ms=$1 WHERE id=$2 AND status='RUNNING'",[Date.now()-started,runId]);
-    await db.query("UPDATE jobs SET status='MANUAL_REVIEW',last_error='CAM generation unavailable, invalid or stale. Review current prerequisites and request a new draft.',lease_token=NULL,lease_until=NULL WHERE id=$1 AND lease_token=$2 AND status='RUNNING'",[job.id,job.lease_token]);
+  } catch(error) {
+    const text=error instanceof Error?error.message:'';
+    const code=/stale|changed|version|approval/i.test(text)?'CAM_STALE':/evidence|quotation|Source claim/i.test(text)?'CAM_SOURCE_EVIDENCE_INVALID':/narrative|Numbers|controlled|claim|sections/i.test(text)?'CAM_NARRATIVE_INVALID':/model|response|configuration|fetch|timeout/i.test(text)?'CAM_PROVIDER_UNAVAILABLE':'CAM_GENERATION_FAILED';
+    const detail=code==='CAM_SOURCE_EVIDENCE_INVALID'?'A source quotation could not be bound to indexed evidence. Request a new draft.':code==='CAM_STALE'?'Case inputs or approval changed. Review current credit approval before requesting a new draft.':code==='CAM_NARRATIVE_INVALID'?'The model narrative failed the controlled content checks. Request a new draft.':code==='CAM_PROVIDER_UNAVAILABLE'?'The model did not complete a valid response. Check model access or retry.':'CAM rendering or generation failed. Check the worker and request a new draft.';
+    if(runId) await db.query("UPDATE model_runs SET status='ERROR',duration_ms=$1,issue_code=$3,issue_message=$4 WHERE id=$2 AND status='RUNNING'",[Date.now()-started,runId,code,detail]);
+    await db.query("UPDATE jobs SET status='MANUAL_REVIEW',last_error=$3,lease_token=NULL,lease_until=NULL WHERE id=$1 AND lease_token=$2 AND status='RUNNING'",[job.id,job.lease_token,code+": "+detail]);
   } finally {clearInterval(heartbeat);await db.end();}
 }

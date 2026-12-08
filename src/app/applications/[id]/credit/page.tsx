@@ -142,7 +142,7 @@ export default async function Credit({
               <h3>
                 {finding.severity} · <StatusBadge value={finding.status} />
               </h3>
-              <p>{finding.question}</p>
+              <p>{finding.question.replace(" and provide a reconciliation PDF.",". A reconciliation PDF is optional; an analyst comment can resolve this query.")}</p>
               {staff.role === "ANALYST" &&
                 app.analyst_id === staff.id &&
                 finding.status !== "RESOLVED" && (
@@ -172,8 +172,8 @@ export default async function Credit({
                     <p>
                       <label>
                         Reconciliation evidence{" "}
-                        <select name="evidenceId" required>
-                          <option value="">Choose source evidence</option>
+                        <select name="evidenceId">
+                          <option value="">No document — resolve with analyst comment</option>
                           {clarifications.map((e) => (
                             <option key={e.id} value={e.id}>
                               {e.quote.slice(0, 160)}
@@ -184,7 +184,7 @@ export default async function Credit({
                     </p>
                     <button
                       disabled={
-                        !app.current_analysis_id || !clarifications.length
+                        !app.current_analysis_id
                       }
                     >
                       Resolve internal query
@@ -231,8 +231,7 @@ export default async function Credit({
           <h2>Resolution history</h2>
           {resolutions.map((r) => (
             <p key={r.id}>
-              {r.reason} · accepted adjustment INR {String(r.adjustment_inr)} ·
-              residual INR {String(r.residual_inr)}
+              {r.reason} · {r.resolution_method==='COMMENT'?'Resolved by analyst comment; raw variance retained (no numeric reconciliation).':`Accepted adjustment INR ${r.adjustment_inr} · residual INR ${r.residual_inr}`}
             </p>
           ))}
         </section>
