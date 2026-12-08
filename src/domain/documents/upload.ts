@@ -23,7 +23,7 @@ export async function uploadPdf(actorId: string|null, applicationId: string, fil
     const app = apps[0];
     if(!app)throw new WorkflowError(404,"Case unavailable.");
     if(actor) {
-      if(app.tenant_id!==actor.tenantId||(actor.role!=="ADMIN"&&app.analyst_id!==actor.id))throw new WorkflowError(404,"Case unavailable.");
+      if(app.tenant_id!==actor.tenantId||(actor.role!=="ADMIN"&&(actor.role!=="ANALYST"||app.analyst_id!==actor.id)))throw new WorkflowError(404,"Case unavailable.");
     }else{
       const sessions=await tx.$queryRaw<{id:string}[]>`SELECT s.id FROM borrower_sessions s JOIN invitations i ON i.id=s.invitation_id AND i.application_id=s.application_id
        WHERE s.session_hash=${authHash("session",borrowerToken!)} AND s.application_id=${applicationId}::uuid AND s.revoked_at IS NULL AND s.expires_at>now()

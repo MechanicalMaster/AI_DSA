@@ -75,3 +75,10 @@ This setup does not cancel any existing Railway resources. If resources were cre
 ## Lower-cost live OpenAI demo configuration
 
 The local demo uses `LLM_MODEL=gpt-4.1-mini` for document extraction and CAM narrative, `VOICE_REALTIME_MODEL=gpt-realtime-2.1-mini` for WebRTC voice, and `VOICE_MODE=live` / `MODE=live`. Both use the existing server-only `LLM_API_KEY`. See [document model](https://developers.openai.com/api/docs/models/gpt-4.1-mini) and [Realtime mini model](https://developers.openai.com/api/docs/models/gpt-realtime-2.1-mini). Model access/configuration is separate from measured extraction accuracy and a consented live conversation. Existing evidence/financial/approval and email recipient-binding guards remain enforced. Email requires its separate Resend credentials even though it shares global `MODE`.
+
+
+## Release 02 foundation service check (8 December 2026)
+
+The stopped existing Postgres container was restarted without recreating its volume. Migration 21 was deployed only after a verified private backup/restore dry run and passing legacy regressions; all Release 02 feature flags remain off. See [T01 rollout evidence](releases/release-02/R02-T01.md).
+
+The worker now has a persistent user login service at `~/Library/LaunchAgents/local.creditos.t04.worker.plist`, with repository WorkingDirectory and the same Node/tsx worker command. It reads the existing private `.env`; the plist contains no credentials. Logs are `/tmp/creditos-t04-worker.log` and `/tmp/creditos-t04-worker.err`. The app continues under `local.creditos.t01.replay` (historical label; actual mode comes from `.env`). Both require Docker/Postgres to be running. Public health currently verifies app/database connectivity; it does not establish worker/provider/email health.

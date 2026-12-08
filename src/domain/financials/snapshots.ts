@@ -42,7 +42,7 @@ async function authorized(db: pg.Client, actorId: string, applicationId: string,
   const actor = (await db.query("SELECT * FROM users WHERE id=$1 AND active",[actorId])).rows[0];
   const app = (await db.query("SELECT * FROM applications WHERE id=$1 FOR UPDATE",[applicationId])).rows[0];
   if (!actor || !app || app.tenant_id !== actor.tenant_id ||
-      (analystOnly ? actor.role !== "ANALYST" || app.analyst_id !== actor.id : actor.role !== "ADMIN" && app.analyst_id !== actor.id))
+      (analystOnly ? actor.role !== "ANALYST" || app.analyst_id !== actor.id : actor.role !== "ADMIN" && (actor.role !== "ANALYST" || app.analyst_id !== actor.id)))
     throw new WorkflowError(404,"Case unavailable.");
   if (!["DRAFT","ONBOARDING","COLLECTING","ASSESSING","CREDIT_REVIEW","HOLD","REJECTED","CREDIT_APPROVED","CAM_DRAFT","CAM_APPROVED"].includes(app.state))
     throw new WorkflowError(422,"Current review required.");

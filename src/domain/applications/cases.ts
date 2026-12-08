@@ -45,7 +45,7 @@ export async function createCase(actorId: string, raw: z.input<typeof creation>)
 export async function visibleCase(actorId: string, id: string) {
   if (!z.uuid().safeParse(id).success) return null;
   const actor = await database().user.findFirst({ where: { id: actorId, active: true } });
-  if (!actor) return null;
+  if (!actor || !["ADMIN", "ANALYST"].includes(actor.role)) return null;
   const app=await database().applications.findFirst({
     where: { id, tenant_id: actor.tenantId,
       ...(actor.role === "ADMIN" ? {} : { analyst_id: actor.id }) },

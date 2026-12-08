@@ -26,7 +26,7 @@ export async function verifyPassword(subject: string, supplied: string) {
 
 function activeStaff(subject: string) {
   return database().user.findFirst({
-    where: { authSubject: subject, active: true },
+    where: { authSubject: subject, active: true, role: { in: ["ADMIN", "ANALYST"] } },
     select: { id: true, tenantId: true, role: true },
   });
 }

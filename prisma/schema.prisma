@@ -9,6 +9,8 @@ datasource db {
 }
 
 model User {
+  release_consent_events release_consent_events[]
+
   id                    String                  @id @default(uuid()) @db.Uuid
   tenantId              String                  @map("tenant_id") @db.Uuid
   authSubject           String                  @unique @map("auth_subject")
@@ -42,6 +44,8 @@ model User {
 }
 
 model applications {
+  release_consent_events release_consent_events[]
+
   business_name String?
   borrower_profile_ready Boolean @default(false)
   id                                        String                   @id @db.Uuid
@@ -108,6 +112,8 @@ model borrowers {
 
 /// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
 model evidence {
+  interaction_source interaction_evidence_sources?
+
   id                String              @id @db.Uuid
   application_id    String              @db.Uuid
   source_kind       String
@@ -603,6 +609,8 @@ model borrower_consents {
 }
 
 model borrower_sessions {
+  release_consent_events release_consent_events[]
+
   id                     String                   @id @db.Uuid
   invitation_id          String                   @db.Uuid
   application_id         String                   @db.Uuid
@@ -704,6 +712,8 @@ model borrower_help_requests {
 }
 
 model borrower_messages {
+  interaction_sources interaction_evidence_sources[]
+
   id                     String                   @id @db.Uuid
   application_id         String                   @db.Uuid
   session_id             String                   @db.Uuid
@@ -841,6 +851,7 @@ model voice_events {
 enum StaffRole {
   ADMIN
   ANALYST
+  FIELD_EXECUTIVE
 }
 
 enum ApplicationState {
@@ -885,6 +896,8 @@ model borrower_voice_attempts {
 }
 
 model merchant_meetings {
+  release_consent_events release_consent_events[]
+
  id String @id @db.Uuid
  application_id String @db.Uuid
  analyst_id String @db.Uuid
@@ -940,6 +953,9 @@ model meeting_captures {
  @@unique([analyst_id],map:"one_analyst_meeting_capture",where:raw("status IN ('CONNECTING','ACTIVE')"))
 }
 model meeting_entries {
+  interaction_sources interaction_evidence_sources[]
+  @@unique([id, application_id], map: "meeting_entry_case_unique")
+
  id String @id @db.Uuid
  meeting_id String @db.Uuid
  application_id String @db.Uuid
@@ -984,4 +1000,42 @@ model borrower_profile_revisions {
  borrower_sessions borrower_sessions @relation(fields:[session_id,application_id],references:[id,application_id],onDelete:NoAction,onUpdate:NoAction)
  @@unique([application_id,revision])
  @@unique([application_id,request_id])
+}
+
+/// Append-only consent; SQL enforces purpose/scope, actor/session and case constraints.
+model release_consent_events {
+  id String @id @db.Uuid
+  application_id String @db.Uuid
+  tenant_id String @db.Uuid
+  purpose String
+  scope String
+  meeting_id String? @db.Uuid
+  granted Boolean
+  actor_id String? @db.Uuid
+  borrower_session_id String? @db.Uuid
+  policy_version String
+  note String
+  request_id String @db.Uuid
+  sequence BigInt @unique @default(autoincrement())
+  created_at DateTime @default(now()) @db.Timestamptz(6)
+  applications applications @relation(fields:[application_id,tenant_id],references:[id,tenant_id],onDelete:NoAction,onUpdate:NoAction)
+  users User? @relation(fields:[actor_id],references:[id],onDelete:NoAction,onUpdate:NoAction)
+  borrower_sessions borrower_sessions? @relation(fields:[borrower_session_id,application_id],references:[id,application_id],onDelete:NoAction,onUpdate:NoAction)
+  merchant_meetings merchant_meetings? @relation(fields:[meeting_id,application_id],references:[id,application_id],onDelete:NoAction,onUpdate:NoAction)
+  @@unique([application_id,request_id])
+  @@index([application_id,scope,purpose,sequence(sort: Desc)],map:"release_consent_latest")
+}
+
+/// Immutable source links; original evidence and source documents remain authoritative.
+model interaction_evidence_sources {
+  evidence_id String @id @db.Uuid
+  application_id String @db.Uuid
+  kind String
+  borrower_message_id String? @db.Uuid
+  meeting_entry_id String? @db.Uuid
+  created_at DateTime @default(now()) @db.Timestamptz(6)
+  evidence evidence @relation(fields:[evidence_id,application_id],references:[id,application_id],onDelete:NoAction,onUpdate:NoAction)
+  borrower_messages borrower_messages? @relation(fields:[borrower_message_id,application_id],references:[id,application_id],onDelete:NoAction,onUpdate:NoAction)
+  meeting_entries meeting_entries? @relation(fields:[meeting_entry_id,application_id],references:[id,application_id],onDelete:NoAction,onUpdate:NoAction)
+  @@unique([evidence_id,application_id])
 }

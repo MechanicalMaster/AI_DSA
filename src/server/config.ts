@@ -1,3 +1,4 @@
+import { release02Features } from "../domain/release02/features";
 import { z } from "zod";
 
 const schema = z.object({
@@ -18,7 +19,7 @@ export function replayConfig(env: Record<string, string | undefined> = process.e
     const fields = result.error.issues.map(i => i.path.join(".")).join(", ");
     throw new Error(`Invalid replay configuration: ${fields}`);
   }
-  return result.data;
+  return { ...result.data, ...release02Features(env) };
 }
 
 export function assertDemoTarget(rawUrl: string) {
