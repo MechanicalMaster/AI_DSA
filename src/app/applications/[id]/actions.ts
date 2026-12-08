@@ -74,3 +74,9 @@ export async function retryDocumentInspection(form:FormData) {
  catch{redirect("/applications/"+appId+"?review=failed#documents");}
  revalidatePath("/applications/"+appId);redirect("/applications/"+appId+"#documents");
 }
+
+export async function chooseFactGroup(form:FormData){
+ const appId=z.uuid().parse(form.get('applicationId')),staff=await staffFromTicket((await cookies()).get('staff')?.value);if(!staff)redirect('/');
+ let result;try{const {selectFactGroup}=await import('../../../domain/facts/select');result=await selectFactGroup(staff.id,appId,{group:String(form.get('group')),expectedVersion:Number(form.get('expectedVersion')),requestId:String(form.get('requestId'))});}catch{redirect('/applications/'+appId+'?review=bulk-failed#source-facts');}
+ revalidatePath('/applications/'+appId);revalidatePath('/applications/'+appId+'/financials');redirect('/applications/'+appId+'?review=bulk-selected&selected='+result.selected+'&skipped='+result.skipped+'#source-facts');
+}

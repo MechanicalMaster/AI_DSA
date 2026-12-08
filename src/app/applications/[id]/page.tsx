@@ -25,7 +25,7 @@ import { staffFromTicket } from "../../../server/staff";
 import { visibleCase } from "../../../domain/applications/cases";
 
 import { database } from "../../../server/db";
-import { chooseFact, assignAnalyst, retryDocumentInspection, confirmGstin } from "./actions";
+import { chooseFact, chooseFactGroup, assignAnalyst, retryDocumentInspection, confirmGstin } from "./actions";
 import { Upload } from "./upload";
 
 export default async function CaseDetail({
@@ -33,7 +33,7 @@ export default async function CaseDetail({
   searchParams,
 }: {
   params: Promise<{ id: string }>;
-  searchParams: Promise<{ review?: string }>;
+  searchParams: Promise<{ review?: string;selected?:string;skipped?:string }>;
 }) {
   const staff = await staffFromTicket((await cookies()).get("staff")?.value);
   if (!staff) redirect("/");
@@ -61,7 +61,8 @@ export default async function CaseDetail({
   });
   const identity = declarations.filter(f=>f.key==="gstin"&&f.period==="CURRENT").at(-1)?.value_json as {value?:string}|undefined;
   const identityEditable = ["DRAFT","ONBOARDING","COLLECTING","ASSESSING","CREDIT_REVIEW"].includes(app.state);
-  const identityFailed = (await searchParams).review === "identity-failed";
+  const query=await searchParams;
+  const identityFailed = query.review === "identity-failed";
   const help = await database().borrower_help_requests.findMany({
     where: { application_id: app.id },
     orderBy: { created_at: "desc" },
@@ -150,6 +151,7 @@ export default async function CaseDetail({
                     detail:
                       "Check the current snapshot, assumptions and source inputs before proceeding.",
                   };
+  const factGroupData=(['FINANCIALS','BANK','GST','OTHER'] as const).map(group=>({group,items:facts.filter(f=>{const type=documents.find(d=>d.id===f.evidence?.document_id)?.type;return group==='OTHER'?!['FINANCIALS','BANK','GST'].includes(type??''):type===group;})})).filter(g=>g.items.length);
   return (
     <main className="borrower-360">
       {profile&&<Card><CardHeader><CardTitle>Business profile · Synthetic lookup</CardTitle></CardHeader><CardContent><p>{profileRevision?.completed?"Borrower-confirmed profile":"Draft profile — confirmation pending"}. This is demo registry data, not verified KYC.</p><dl className="borrower-answer-grid"><div><dt>Firm name</dt><dd>{profile.businessName??"Not selected"}</dd></div><div><dt>PAN holder</dt><dd>{profile.identity.holderName} · {profile.identity.constitution}</dd></div><div><dt>GSTIN</dt><dd>{profile.selectedGstin??"Not selected"}</dd></div><div><dt>Registration</dt><dd>{profile.identity.registration?.number??"Not applicable"}</dd></div><div><dt>Address</dt><dd>{profile.location?`${profile.location.address}, ${profile.location.city} ${profile.location.pin}`:"Not saved"}{profile.location?.source==='browser'&&" · Browser coordinates captured; synthetic address suggestion"}</dd></div><div><dt>Partners</dt><dd>{profile.partners.length?profile.partners.map(p=>`${p.name} (DOB ${p.dob})`).join('; '):"None required / not added"}</dd></div><div><dt>Funding</dt><dd>{profile.funding?`${profile.funding.purpose} · INR ${profile.funding.requestedAmount} · CC ${profile.funding.ccStatus}`:"Not saved"}</dd></div></dl></CardContent></Card>}
@@ -376,9 +378,14 @@ export default async function CaseDetail({
                 {process.env.MODE === "live" ? "live model" : "recorded replay"}
                 . Select facts after reviewing their source.
               </p>
+              {query.review==='bulk-selected'&&<p role="status">Bulk selection complete: {Number(query.selected)||0} selected; {Number(query.skipped)||0} skipped or already selected.</p>}
+              {query.review==='bulk-failed'&&<p role="alert">Bulk selection could not be saved. Refresh the case and check your assignment and the source documents.</p>}
+              <p>Bulk selection preserves existing selections. Unknown, low-confidence, replaced or ambiguous source values are skipped; review these individually.</p>
+              <div className="fact-group-actions">{factGroupData.map(({group,items})=><article key={group}><strong>{({FINANCIALS:'Financial facts',BANK:'Banking facts',GST:'GST facts',OTHER:'Other facts'})[group]}</strong><p>{items.length} extracted values</p>{staff.role==='ANALYST'&&<form action={chooseFactGroup}><input type="hidden" name="applicationId" value={app.id}/><input type="hidden" name="expectedVersion" value={app.version}/><input type="hidden" name="requestId" value={crypto.randomUUID()}/><input type="hidden" name="group" value={group}/><button>Select all eligible {group==='BANK'?'banking':group==='FINANCIALS'?'financial':group==='GST'?'GST':'other'} facts</button></form>}<a href={'#fact-group-'+group}>Review source evidence</a></article>)}</div>
               {facts.length ? (
+                <div>{(['FINANCIALS','BANK','GST','OTHER'] as const).map(group=>{const grouped=facts.filter(f=>{const type=documents.find(d=>d.id===f.evidence?.document_id)?.type;return group==='OTHER'?!['FINANCIALS','BANK','GST'].includes(type??''):type===group;});if(!grouped.length)return null;return <section id={"fact-group-"+group} key={group} className="fact-group" aria-label={group+' facts'}><h3>{({FINANCIALS:'Financial facts',BANK:'Banking facts',GST:'GST facts',OTHER:'Other facts'})[group]} · {grouped.length} values</h3>
                 <ul>
-                  {facts.map((fact) => {
+                  {grouped.map((fact) => {
                     const value = fact.value_json as {
                       value: string | null;
                       confidence: number;
@@ -455,7 +462,7 @@ export default async function CaseDetail({
                       </li>
                     );
                   })}
-                </ul>
+                </ul></section>;})}</div>
               ) : (
                 <p>No extracted facts yet.</p>
               )}

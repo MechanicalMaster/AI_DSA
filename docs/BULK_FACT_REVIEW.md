@@ -1,0 +1,11 @@
+# Grouped analyst fact selection — 8 December 2026
+
+User-authorized scope: on the application overview, group extracted source facts into Financials, Banking, GST and (when present) other source documents. Place group counts, Select all eligible facts actions and evidence navigation together above the individual facts. Retain individual source quotes, page/derivation links and single-fact selection.
+
+Only the active assigned analyst may use the actions. Bulk requests are case-scoped, version-checked and idempotent by request ID. Each group is processed atomically under the application lock. Candidates must have a current scanned, parsed, unreplaced source; matching evidence hash; a known value; and finite confidence of at least 90%. Ambiguous competing candidates for a field/entity/period are left for individual review. Existing selections from valid current sources and manual choices are preserved. If a document was replaced, its old selections do not prevent selecting facts from the new current source.
+
+Bulk selection calls the same transaction-level source selection operation as the individual action. Each selected fact has a new immutable REVIEWED record, original source/evidence provenance, analyst identity, fact.selected event and outbox job. Original extracted facts remain intact. The application analysis is invalidated and recalculated through existing jobs. Bulk selection does not confirm forecast assumptions, review whole documents, resolve credit findings, approve credit/CAM or submit emails.
+
+The UI reports selected/skipped counts, and shows a refresh/assignment error for rejected requests. Regression coverage includes grouped browser actions, permission/ownership denial, stale versions, duplicate requests, unknown/low-confidence/ambiguous skips, source history, new replacement-source selection and protected submitted cases.
+
+Verification: `MODE=replay VOICE_MODE=replay PLAYWRIGHT_CHANNEL=chrome pnpm release:check` passed fixture verification, TypeScript, production build, 65 unit tests, 58 browser/integration tests and whitespace checks. Evidence: `.private/release/2026-12-08T03-06-58.263Z/report.json`. No main-case facts were selected automatically during implementation or verification; the analyst chooses when to apply a bulk action.
