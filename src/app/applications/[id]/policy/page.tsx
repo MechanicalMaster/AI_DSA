@@ -1,3 +1,5 @@
+import { EvidenceDrawer } from "../../../../components/evidence-drawer";
+import { LenderMatrix } from "../../../../components/lender-matrix";
 import { cookies } from "next/headers";
 import { notFound, redirect } from "next/navigation";
 import { staffFromTicket } from "../../../../server/staff";
@@ -92,7 +94,7 @@ export default async function Policy({
                 Analysis {evaluation.analysis_id}. Credit review and separate
                 approval remain required.
               </p>
-              <table tabIndex={0} aria-label="Lender policy hard rules">
+              <LenderMatrix label="Lender policy hard rules">
                 <thead>
                   <tr>
                     <th>Rule</th>
@@ -106,7 +108,7 @@ export default async function Policy({
                 <tbody>
                   {result.results.map((rule) => (
                     <tr key={rule.id}>
-                      <th>{rule.id}</th>
+                      <th scope="row">{rule.id}</th>
                       <td>{rule.field}</td>
                       <td>
                         {rule.op} {JSON.stringify(rule.threshold)}
@@ -118,7 +120,7 @@ export default async function Policy({
                       </td>
                       <td>
                         {rule.sources.length
-                          ? rule.sources.map((source) => (
+                          ? <EvidenceDrawer title={rule.id + " · " + rule.field}>{rule.sources.map((source) => (
                               <p key={source.factId}>
                                 <a
                                   href={
@@ -132,13 +134,13 @@ export default async function Policy({
                                   {source.page}
                                 </a>
                               </p>
-                            ))
+                            ))}</EvidenceDrawer>
                           : "Reviewed input required"}
                       </td>
                     </tr>
                   ))}
                 </tbody>
-              </table>
+              </LenderMatrix>
             </>
           ) : (
             <p>

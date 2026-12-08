@@ -1,10 +1,11 @@
 "use client";
+import { VoiceLanguage, VoiceStatus } from "../../../../components/voice-controls";
 import { useEffect,useRef,useState } from "react";
 import { Button } from "../../../../components/ui/button";
 import { Mic,Pause,Square } from "lucide-react";
 import type { MeetingData } from "./types";
 export function LiveCapture({applicationId,data,onRefresh}:{applicationId:string;data:MeetingData;onRefresh:()=>Promise<void>}){
- const [language,setLanguage]=useState('en'),[processing,setProcessing]=useState(false),[retention,setRetention]=useState(false),[synthetic,setSynthetic]=useState(false),[busy,setBusy]=useState(false),[message,setMessage]=useState(''),[localCapture,setLocalCapture]=useState<string|null>(null),[draft,setDraft]=useState(''),[supported,setSupported]=useState(false),[turnActive,setTurnActive]=useState(false);
+ const [language,setLanguage]=useState<'en'|'hi'>('en'),[processing,setProcessing]=useState(false),[retention,setRetention]=useState(false),[synthetic,setSynthetic]=useState(false),[busy,setBusy]=useState(false),[message,setMessage]=useState(''),[localCapture,setLocalCapture]=useState<string|null>(null),[draft,setDraft]=useState(''),[supported,setSupported]=useState(false),[turnActive,setTurnActive]=useState(false);
  const channelRef=useRef<RTCDataChannel|null>(null);
  const pc=useRef<RTCPeerConnection|null>(null),media=useRef<MediaStream|null>(null),captureId=useRef<string|null>(null),mounted=useRef(true),lastItem=useRef(''),base='/api/applications/'+applicationId+'/meetings/'+data.meeting.id+'/capture';
  const release=()=>{channelRef.current=null;pc.current?.close();pc.current=null;media.current?.getTracks().forEach(t=>t.stop());media.current=null;};
@@ -38,7 +39,7 @@ export function LiveCapture({applicationId,data,onRefresh}:{applicationId:string
   {!data.liveAvailable&&<p className="processing-issue">Live audio is unavailable in this environment. Scheduling, notes and follow-ups remain available.</p>}
   {data.editable&&data.meeting.status==='IN_PROGRESS'&&<>
    {active?<div className="meeting-live-controls"><p className="live-indicator">{localCapture?'Microphone connected on this page':'Capture active on another page'} · {data.capture?.controller_ready?'Server listener ready':'Connecting listener'}</p><Button variant="outline" onClick={()=>void stop('Capture paused. Resume requires a new consented capture.')} disabled={!localCapture||busy}><Pause size={16} aria-hidden="true"/>Pause</Button><Button variant="outline" disabled={!localCapture||!turnActive||busy} onClick={()=>{if(channelRef.current?.readyState==='open'){channelRef.current.send(JSON.stringify({type:'input_audio_buffer.commit'}));setTurnActive(false);setMessage('Finalizing the spoken answer. The provider-confirmed transcript will appear in history.');}}}>Finish spoken answer</Button><Button variant="outline" onClick={()=>{if(!captureId.current&&data.capture)captureId.current=data.capture.id;void stop();}} disabled={busy}><Square size={16} aria-hidden="true"/>Stop capture and retention</Button></div>:<form onSubmit={e=>{e.preventDefault();void start();}}>
-    <label>Transcription language<select value={language} onChange={e=>setLanguage(e.target.value)} disabled={busy}><option value="en">English</option><option value="hi">हिन्दी — Hindi</option></select></label>
+    <VoiceLanguage label="Transcription language" value={language} onChange={setLanguage} disabled={busy} />
     <label className="check-label"><input type="checkbox" checked={processing} onChange={e=>setProcessing(e.target.checked)} required disabled={busy}/>All participants agree to microphone audio being processed by OpenAI.</label>
     <label className="check-label"><input type="checkbox" checked={retention} onChange={e=>setRetention(e.target.checked)} required disabled={busy}/>All participants agree to retaining this conversation's transcript in this application. Stopping capture stops further retention.</label>
     <label className="check-label"><input type="checkbox" checked={synthetic} onChange={e=>setSynthetic(e.target.checked)} required disabled={busy}/>This is a consenting test conversation using fictional business information.</label>
@@ -49,6 +50,6 @@ export function LiveCapture({applicationId,data,onRefresh}:{applicationId:string
   {data.meeting.status!=='IN_PROGRESS'&&<p>Start the meeting before enabling live transcription.</p>}
   {!supported&&<p>This browser cannot provide microphone/WebRTC access. Continue with typed notes.</p>}
   {data.capture&&<details className="meeting-consent-record"><summary>Capture and consent record</summary><p>{data.capture.mode==='live'?'Live provider capture':'Replay capture'} · {data.capture.status.replaceAll('_',' ')} · {data.capture.retention_consent?'Retention consent active':'Further retention stopped'}</p><p>{data.capture.consent_note}</p><p className="field-hint">Consent version: {data.capture.consent_version}</p></details>}
-  {data.capture?.issue&&<p>{data.capture.issue}</p>}{message&&<p role="status">{message}</p>}{draft&&<p className="transcript-draft"><strong>Live draft:</strong> {draft}</p>}
+  {data.capture?.issue&&<p>{data.capture.issue}</p>}<VoiceStatus>{message}</VoiceStatus>{draft&&<p className="transcript-draft"><strong>Live draft:</strong> {draft}</p>}
  </section>;
 }

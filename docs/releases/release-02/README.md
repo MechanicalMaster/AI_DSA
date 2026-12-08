@@ -11,3 +11,5 @@ T00 remains partial pending real microphone and target-device output evidence.
 - [T01 additive foundation and rollout](R02-T01.md)
 
 Implementation is proceeding incrementally at the user’s request. T00 real-device media checks remain pending before live media enablement.
+
+- [T02 shared interface and verification](R02-T02.md)

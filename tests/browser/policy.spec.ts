@@ -51,6 +51,30 @@ test("A13 persists five source-backed policy rules, unknowns and hard-failure HO
     await expect(page.getByRole("heading",{name:"All five hard rules pass"})).toBeVisible();
     await expect(page.getByRole("row")).toHaveCount(6);
     await page.screenshot({path:"/tmp/creditos-t08-policy.png",fullPage:true});
+    for (const width of [390, 360]) {
+      await page.setViewportSize({width,height:844});
+      expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+    }
+    const matrix = page.getByRole("region",{name:"Lender policy hard rules"});
+    await matrix.focus();
+    await page.keyboard.press("ArrowRight");
+    await expect.poll(() => matrix.evaluate(element => element.scrollLeft)).toBeGreaterThan(0);
+    const trigger = matrix.getByRole("button",{name:/View evidence for R1/});
+    await trigger.focus();
+    await page.keyboard.press("Enter");
+    const drawer = page.getByRole("dialog",{name:/R1/});
+    await expect(drawer.getByRole("link",{name:/page/}).first()).toBeVisible();
+    await expect(drawer.getByRole("button",{name:"Close evidence"})).toBeFocused();
+    await page.screenshot({path:"/tmp/creditos-r02-evidence-mobile.png"});
+    await page.keyboard.press("Escape");
+    await expect(drawer).toBeHidden();
+    await expect(trigger).toBeFocused();
+    await page.setViewportSize({width:1440,height:1000});
+    await trigger.click();
+    await expect(drawer).toBeVisible();
+    await page.screenshot({path:"/tmp/creditos-r02-evidence-desktop.png"});
+    await drawer.getByRole("button",{name:"Close evidence"}).click();
+
     const { PDFDocument,StandardFonts }=await import("pdf-lib");
     const pdf=await PDFDocument.create(),font=await pdf.embedFont(StandardFonts.Helvetica);
     pdf.addPage().drawText("Shree Electricals FY26 Revenue 10000000 INR",{x:30,y:700,font,size:12});
