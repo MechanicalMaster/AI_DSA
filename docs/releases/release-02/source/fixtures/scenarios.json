@@ -1,0 +1,84 @@
+{
+  "facts": {
+    "vintage_years": 8,
+    "revenue_fy26_inr": 62000000,
+    "requested_amount_inr": 3000000,
+    "debt_equity": 1.043956043956044,
+    "category": "Electrical goods dealer",
+    "purpose": "inventory",
+    "duration_days": 180
+  },
+  "reviewed_documents": [
+    "financials",
+    "bank_statement",
+    "gst_summary"
+  ],
+  "cases": [
+    {
+      "id": "partial",
+      "bureau_score": null
+    },
+    {
+      "id": "deviation",
+      "bureau_score": 720
+    },
+    {
+      "id": "hard_fail",
+      "bureau_score": 650
+    },
+    {
+      "id": "both_eligible",
+      "bureau_score": 720,
+      "policy_b_version": 2
+    }
+  ],
+  "conversation": [
+    {
+      "language": "hi",
+      "text": "Mujhe stock kharidne ke liye tees lakh chahiye.",
+      "expected": {
+        "requested_amount_inr": 3000000,
+        "purpose": "inventory"
+      }
+    },
+    {
+      "language": "en",
+      "text": "Please arrange a visit. I already uploaded my financial statements.",
+      "expected": {
+        "assistance": "visit",
+        "repeat_revenue_question": false
+      }
+    }
+  ],
+  "meeting": [
+    {
+      "segmentId": "seg1",
+      "sequence": 1,
+      "start_ms": 0,
+      "end_ms": 5000,
+      "text": "Our cash credit is fully utilised; I need additional inventory.",
+      "expected_topics": [
+        "incremental_inventory",
+        "cash_recovery",
+        "utilisation_conflict"
+      ]
+    },
+    {
+      "segmentId": "seg2",
+      "sequence": 2,
+      "start_ms": 6000,
+      "end_ms": 12000,
+      "text": "That was last month. At the statement date the limit was fifty lakh and forty-five lakh was drawn.",
+      "expected": {
+        "cc_limit_inr": 5000000,
+        "cc_drawn_inr": 4500000,
+        "period": "2026-03-31"
+      }
+    }
+  ],
+  "media_test": {
+    "photo": "Use staged consented photo; no image supplied",
+    "gps": "Actual test device or explicitly labelled replay",
+    "consent_denied": "No stream"
+  }
+}

@@ -23,3 +23,15 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
 Upgrade reminders emitted by this project's installed Next.js CLI during `next dev` or `next build` are part of the `experimental.agentUpgrade` workflow. Follow these reminders' instructions while respecting user instructions declining upgrades.
 
 <!-- END:nextjs-agent-upgrade -->
+
+## Release 02 continuation
+
+Read `docs/releases/release-02/README.md`, its T00 audit and the supplied
+`source/AGENTS-ADDENDUM.md` plus release/slice/architecture/UI/acceptance/task docs.
+The user-authorized Release 02 field and multi-lender scope supersedes the blanket
+deferral above only in its dependency order. Run T00 first; do not implement all
+tasks in one turn. Reuse existing UI, authentication, facts, storage and adapters.
+Preserve newer VS-01 feature amendments, case data, evidence and human gates.
+No production migration without backup and an explicit rollout plan. Keep incomplete
+features disabled; require server authorization, failure states, regressions and UI
+review. Live microphone, private-output and mailbox claims need observed evidence.

@@ -1,0 +1,241 @@
+[
+  {
+    "lender": "Fictional Bank A",
+    "product": "Inventory dealer finance",
+    "version": 1,
+    "currency": "INR",
+    "terms": {
+      "annual_rate_pct": 14,
+      "tenor_days": 180,
+      "indicative_only": true,
+      "processing_fee_pct": 1,
+      "fixed_fee_inr": 0,
+      "collateral": "inventory",
+      "tat_days": 5,
+      "payout_pct": 1,
+      "purpose": "inventory",
+      "repayment": "bullet"
+    },
+    "rules": [
+      {
+        "id": "R1",
+        "field": "vintage_years",
+        "op": "gte",
+        "value": 3,
+        "type": "mandatory",
+        "evidence": "reviewed_or_confirmed",
+        "reason": "Synthetic eligibility criterion"
+      },
+      {
+        "id": "R2",
+        "field": "revenue_fy26_inr",
+        "op": "gte",
+        "value": 30000000,
+        "type": "mandatory",
+        "evidence": "reviewed_or_confirmed",
+        "reason": "Synthetic eligibility criterion"
+      },
+      {
+        "id": "R3",
+        "field": "requested_amount_inr",
+        "op": "between",
+        "value": [
+          2500000,
+          10000000
+        ],
+        "type": "mandatory",
+        "evidence": "reviewed_or_confirmed",
+        "reason": "Synthetic eligibility criterion"
+      },
+      {
+        "id": "R4",
+        "field": "debt_equity",
+        "op": "lte",
+        "value": 2,
+        "type": "mandatory",
+        "evidence": "reviewed_or_confirmed",
+        "reason": "Synthetic eligibility criterion"
+      },
+      {
+        "id": "R5",
+        "field": "category",
+        "op": "eq",
+        "value": "Electrical goods dealer",
+        "type": "mandatory",
+        "evidence": "reviewed_or_confirmed",
+        "reason": "Synthetic eligibility criterion"
+      }
+    ],
+    "documents": [
+      "financials",
+      "bank_statement",
+      "gst_summary"
+    ]
+  },
+  {
+    "lender": "Fictional NBFC B",
+    "product": "Inventory dealer finance",
+    "version": 1,
+    "currency": "INR",
+    "terms": {
+      "annual_rate_pct": 16,
+      "tenor_days": 180,
+      "indicative_only": true,
+      "processing_fee_pct": 0.5,
+      "fixed_fee_inr": 0,
+      "collateral": "none",
+      "tat_days": 3,
+      "payout_pct": 1.5,
+      "purpose": "inventory",
+      "repayment": "bullet"
+    },
+    "rules": [
+      {
+        "id": "R1",
+        "field": "vintage_years",
+        "op": "gte",
+        "value": 3,
+        "type": "mandatory",
+        "evidence": "reviewed_or_confirmed",
+        "reason": "Synthetic eligibility criterion"
+      },
+      {
+        "id": "R2",
+        "field": "revenue_fy26_inr",
+        "op": "gte",
+        "value": 30000000,
+        "type": "mandatory",
+        "evidence": "reviewed_or_confirmed",
+        "reason": "Synthetic eligibility criterion"
+      },
+      {
+        "id": "R3",
+        "field": "requested_amount_inr",
+        "op": "between",
+        "value": [
+          2500000,
+          10000000
+        ],
+        "type": "mandatory",
+        "evidence": "reviewed_or_confirmed",
+        "reason": "Synthetic eligibility criterion"
+      },
+      {
+        "id": "R5",
+        "field": "category",
+        "op": "eq",
+        "value": "Electrical goods dealer",
+        "type": "mandatory",
+        "evidence": "reviewed_or_confirmed",
+        "reason": "Synthetic eligibility criterion"
+      },
+      {
+        "id": "B6",
+        "field": "bureau_score",
+        "op": "gte",
+        "value": 700,
+        "type": "mandatory",
+        "evidence": "reviewed",
+        "reason": "Synthetic bureau minimum"
+      },
+      {
+        "id": "B7",
+        "field": "debt_equity",
+        "op": "lte",
+        "value": 1.0,
+        "type": "deviable",
+        "evidence": "reviewed",
+        "reason": "Synthetic leverage preference requiring exception"
+      }
+    ],
+    "documents": [
+      "financials",
+      "bank_statement",
+      "gst_summary",
+      "bureau_evidence"
+    ]
+  },
+  {
+    "lender": "Fictional NBFC B",
+    "product": "Inventory dealer finance",
+    "version": 2,
+    "currency": "INR",
+    "terms": {
+      "annual_rate_pct": 16,
+      "tenor_days": 180,
+      "indicative_only": true,
+      "processing_fee_pct": 0.5,
+      "fixed_fee_inr": 0,
+      "collateral": "none",
+      "tat_days": 3,
+      "payout_pct": 1.5,
+      "purpose": "inventory",
+      "repayment": "bullet"
+    },
+    "rules": [
+      {
+        "id": "R1",
+        "field": "vintage_years",
+        "op": "gte",
+        "value": 3,
+        "type": "mandatory",
+        "evidence": "reviewed_or_confirmed",
+        "reason": "Synthetic eligibility criterion"
+      },
+      {
+        "id": "R2",
+        "field": "revenue_fy26_inr",
+        "op": "gte",
+        "value": 30000000,
+        "type": "mandatory",
+        "evidence": "reviewed_or_confirmed",
+        "reason": "Synthetic eligibility criterion"
+      },
+      {
+        "id": "R3",
+        "field": "requested_amount_inr",
+        "op": "between",
+        "value": [
+          2500000,
+          10000000
+        ],
+        "type": "mandatory",
+        "evidence": "reviewed_or_confirmed",
+        "reason": "Synthetic eligibility criterion"
+      },
+      {
+        "id": "R5",
+        "field": "category",
+        "op": "eq",
+        "value": "Electrical goods dealer",
+        "type": "mandatory",
+        "evidence": "reviewed_or_confirmed",
+        "reason": "Synthetic eligibility criterion"
+      },
+      {
+        "id": "B6",
+        "field": "bureau_score",
+        "op": "gte",
+        "value": 700,
+        "type": "mandatory",
+        "evidence": "reviewed",
+        "reason": "Synthetic bureau minimum"
+      },
+      {
+        "id": "B7",
+        "field": "debt_equity",
+        "op": "lte",
+        "value": 1.1,
+        "type": "deviable",
+        "evidence": "reviewed",
+        "reason": "Synthetic leverage preference requiring exception"
+      }
+    ],
+    "documents": [
+      "financials",
+      "bank_statement",
+      "gst_summary",
+      "bureau_evidence"
+    ]
+  }
+]

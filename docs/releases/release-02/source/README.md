@@ -1,0 +1,6 @@
+# CreditOS Release 02 — Intelligent Origination & Multi-Lender Matching
+Version 1.0 | 8 December 2026 | implementation specification, not code
+
+Implement VS-03, VS-04 and VS-06 together on the existing VS-01 repository. Read `docs/RELEASE-02.md`, the three slice specs, architecture delta, UI spec, acceptance and tasks. `fixtures/` contains synthetic inputs and an independent Python oracle; reuse the original VS-01 financial PDFs and expected-results fixtures already in your repository. Run `python fixtures/verify.py` from this directory. No external packages required for this oracle.
+
+Do not overwrite existing AGENTS.md, BRD or migrations. Merge relevant instructions from AGENTS-ADDENDUM.md. Original BRD and VS-01 design are source baselines, not proof of implemented code. Start with R02-T00 repository inventory and regression. All API/table names are proposed mappings to existing code, not mandates to duplicate entities. Existing visual design wins unless inconsistent with UI acceptance. Release complete only after new and legacy tests pass, real microphone/voice demo and controlled test email receipts verified. Replay is explicitly labelled and does not substitute for live acceptance.

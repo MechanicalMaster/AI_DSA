@@ -1,0 +1,91 @@
+{
+  "A": {
+    "status": "ELIGIBLE_FOR_REVIEW",
+    "rules": {
+      "R1": "PASS",
+      "R2": "PASS",
+      "R3": "PASS",
+      "R4": "PASS",
+      "R5": "PASS",
+      "doc:financials": "PASS",
+      "doc:bank_statement": "PASS",
+      "doc:gst_summary": "PASS"
+    }
+  },
+  "B_partial": {
+    "status": "INCOMPLETE",
+    "rules": {
+      "R1": "PASS",
+      "R2": "PASS",
+      "R3": "PASS",
+      "R5": "PASS",
+      "B6": "UNKNOWN",
+      "B7": "DEVIATION",
+      "doc:financials": "PASS",
+      "doc:bank_statement": "PASS",
+      "doc:gst_summary": "PASS",
+      "doc:bureau_evidence": "UNKNOWN"
+    }
+  },
+  "B_deviation": {
+    "status": "EXCEPTION_REQUIRED",
+    "rules": {
+      "R1": "PASS",
+      "R2": "PASS",
+      "R3": "PASS",
+      "R5": "PASS",
+      "B6": "PASS",
+      "B7": "DEVIATION",
+      "doc:financials": "PASS",
+      "doc:bank_statement": "PASS",
+      "doc:gst_summary": "PASS",
+      "doc:bureau_evidence": "PASS"
+    }
+  },
+  "B_hard_fail": {
+    "status": "INELIGIBLE",
+    "rules": {
+      "R1": "PASS",
+      "R2": "PASS",
+      "R3": "PASS",
+      "R5": "PASS",
+      "B6": "FAIL",
+      "B7": "DEVIATION",
+      "doc:financials": "PASS",
+      "doc:bank_statement": "PASS",
+      "doc:gst_summary": "PASS",
+      "doc:bureau_evidence": "PASS"
+    }
+  },
+  "B_v2": {
+    "status": "ELIGIBLE_FOR_REVIEW",
+    "rules": {
+      "R1": "PASS",
+      "R2": "PASS",
+      "R3": "PASS",
+      "R5": "PASS",
+      "B6": "PASS",
+      "B7": "PASS",
+      "doc:financials": "PASS",
+      "doc:bank_statement": "PASS",
+      "doc:gst_summary": "PASS",
+      "doc:bureau_evidence": "PASS"
+    }
+  },
+  "comparison": [
+    {
+      "lender": "Fictional Bank A",
+      "cost_inr": "237123.29",
+      "score": "91.50"
+    },
+    {
+      "lender": "Fictional NBFC B",
+      "cost_inr": "251712.33",
+      "score": "97.97"
+    }
+  ],
+  "rank_order": [
+    "Fictional NBFC B",
+    "Fictional Bank A"
+  ]
+}

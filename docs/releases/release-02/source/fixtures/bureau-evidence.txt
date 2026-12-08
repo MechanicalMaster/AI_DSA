@@ -1,0 +1,4 @@
+SYNTHETIC TEST EVIDENCE — NOT A BUREAU REPORT
+Shree Electricals | fixture as-of 2026-04-01
+Promoter score: 720
+For test analyst manual review only; no bureau API. Alternate hard-fail scenario: 650 (separate test assertion).
