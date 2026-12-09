@@ -1,3 +1,6 @@
+import { borrowerReadiness, nextQuestion, requirementBasis } from "../intelligence/ledger";
+import { requirementsIn } from "../intelligence/readiness";
+import { release02Features } from "../release02/features";
 import type pg from 'pg';import {randomUUID} from 'node:crypto';import {z} from 'zod';
 import {lockedBorrower,declareAnswersIn,inputs} from '../onboarding/service';import{transaction,event}from'../cam/service';import{digest}from'../cam/context';import{WorkflowError}from'../../workflows/transition';
 import{lookupBusiness,lookupPerson,directoryVersion,businessVintage}from'./directory';import{profileInput,locationSchema}from'./schema';import type{Profile}from'./types';import{normalizeAnswer}from'../onboarding/plan';import{intakeIn}from'./intake';
@@ -8,9 +11,39 @@ function requireVersion(app:{version:number},expected:number){if(app.version!==e
 function business(raw:string){try{return lookupBusiness(raw);}catch(e){throw new WorkflowError(422,e instanceof Error?e.message:'Demo lookup unavailable.');}}
 export async function readBorrowerProfile(token:string,id:string){return transaction(async db=>{
  const {app}=await lockedBorrower(db,token,id,false),saved=await profileIn(db,id),legacy=await inputs(db,id),receipt=(await db.query("SELECT id,occurred_at,payload FROM workflow_events WHERE application_id=$1 AND type='borrower.review_requested' ORDER BY occurred_at DESC,id DESC LIMIT 1",[id])).rows[0]??null;
- return {version:app.version,state:app.state,editable:['ONBOARDING','COLLECTING'].includes(app.state)||app.borrower_profile_ready&&['ASSESSING','CREDIT_REVIEW'].includes(app.state),saved,legacy:legacy.confirmed,candidates:legacy.candidates,bankSummaries:legacy.bankSummaries,intake:await intakeIn(db,id),receipt:receipt?{id:receipt.id,at:new Date(receipt.occurred_at).toISOString(),callback:receipt.payload.callbackRequested===true}:null};
+ const editable=['ONBOARDING','COLLECTING'].includes(app.state)||Boolean(app.borrower_profile_ready&&['ASSESSING','CREDIT_REVIEW'].includes(app.state));
+ const intake=await intakeIn(db,id);
+ const readiness=release02Features().INTELLIGENCE_02A ? borrowerReadiness(await requirementsIn(db,id,saved,legacy,intake,editable)) : null;
+ return {version:app.version,state:app.state,editable,saved,legacy:legacy.confirmed,candidates:legacy.candidates,bankSummaries:legacy.bankSummaries,intake,readiness,receipt:receipt?{id:receipt.id,at:new Date(receipt.occurred_at).toISOString(),callback:receipt.payload.callbackRequested===true}:null};
 });}
 const base={requestId:z.uuid(),expectedVersion:z.number().int().positive()};
+const deferInput = z.object({ ...base, requirementId: z.string().max(40) }).strict();
+
+export async function deferRequirement(token: string, id: string, raw: unknown) {
+ if (!release02Features().INTELLIGENCE_02A) throw new WorkflowError(404, "Readiness unavailable.");
+ const input = deferInput.parse(raw);
+ return transaction(async db => {
+  const {app, session} = await lockedBorrower(db, token, id);
+  const key = "requirement-deferred/" + id + "/" + input.requestId;
+  const prior = (await db.query("SELECT payload FROM workflow_events WHERE application_id=$1 AND idempotency_key=$2", [id, key])).rows[0];
+  if (prior) {
+   if (prior.payload.requirementId !== input.requirementId || prior.payload.sessionId !== session.id) {
+    throw new WorkflowError(409, "Request key reused.");
+   }
+   return {saved: true};
+  }
+  requireVersion(app, input.expectedVersion);
+  const next = nextQuestion(await requirementsIn(db, id, await profileIn(db, id), await inputs(db, id), await intakeIn(db, id), true));
+  if (next?.id !== input.requirementId) throw new WorkflowError(409, "Your next step changed. Refresh to continue.");
+  await event(db, id, null, "borrower.requirement_deferred", key, {
+   schemaVersion: 1, requirementId: input.requirementId, basis: requirementBasis(next),
+   actorType: "BORROWER", sessionId: session.id,
+  });
+  await db.query("UPDATE applications SET version=version+1,updated_at=now() WHERE id=$1", [id]);
+  return {saved: true};
+ });
+}
+
 export async function profileLookup(token:string,id:string,raw:unknown){
  const input=z.discriminatedUnion('action',[z.object({...base,action:z.literal('PAN'),pan:z.string().max(20)}).strict(),z.object({...base,action:z.literal('PARTNER'),pan:z.string().max(20)}).strict(),z.object({...base,action:z.literal('REMOVE_PARTNER'),pan:z.string().max(20)}).strict()]).parse(raw);
  return transaction(async db=>{const {app,session}=await lockedBorrower(db,token,id);if(await previous(db,id,input.requestId,input))return {saved:true};requireVersion(app,input.expectedVersion);const current=await profileIn(db,id);let profile:Profile;

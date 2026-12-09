@@ -1,3 +1,4 @@
+import { ApplicationReadiness } from "../../components/application-readiness";
 import { cookies } from "next/headers";
 import { notFound, redirect } from "next/navigation";
 import { AppShell, PublicShell } from "../../components/app-shell";
@@ -61,6 +62,11 @@ export default async function Appointments({searchParams}: {searchParams:Promise
         <p>Funding purpose: {visit.briefing?.funding_purpose ?? "Not confirmed"}</p>
         <p>Requested amount: {visit.briefing?.requested_amount ? "INR "+visit.briefing.requested_amount : "Not confirmed"}</p>
         <p>Processed documents: {visit.processed_documents}</p>
+        {visit.readiness && <details>
+          <summary>Application progress</summary>
+          {visit.readiness.next && <p>{visit.readiness.next.question}</p>}
+          <ApplicationReadiness readiness={visit.readiness}/>
+        </details>}
         {visit.notes?.map((note: { id:string; body:string; at:string }) => (
           <p key={note.id}><strong>{meetingTime(note.at)}</strong> · {note.body}</p>
         ))}

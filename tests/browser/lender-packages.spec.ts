@@ -28,6 +28,13 @@ test("two lender CAMs require separate credit, consent and approval; delivery st
   try {
     await publish("Fictional Bank A");
     await publish("Fictional NBFC B","16");
+    if (process.env.INTELLIGENCE_02A === "true") {
+      await page.goto("/applications/" + c.id);
+      await page.getByText("Prospective lender document requirements", {exact:true}).click();
+      await expect(page.getByText(/Financial statements · Reviewed evidence available/)).toHaveCount(1);
+      await expect(page.getByText(/Financial statements · Reviewed evidence available/))
+        .toContainText("Fictional Bank A, Fictional NBFC B");
+    }
     const initial = await c.state();
     const matches=await catalogMatches(c.analyst.id,c.id);
     expect(matches).toHaveLength(2);

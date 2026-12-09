@@ -48,6 +48,12 @@ test("borrower request, admin assignment and restricted field lifecycle share on
   await fieldPage.getByLabel("Password").fill(process.env.FIELD_PASSWORD!);
   await fieldPage.getByRole("button",{name:"Sign in"}).click();
   await expect(fieldPage).toHaveURL(/\/appointments$/);
+  if (process.env.INTELLIGENCE_02A === "true") {
+    await fieldPage.getByText("Application progress", {exact:true}).click();
+    await expect(fieldPage.getByText("0 of 6 required items captured · 0 reviewed")).toBeVisible();
+    await expect(fieldPage.getByText("Can you confirm your business details?")).toBeVisible();
+    await expect(fieldPage.getByText("Prospective lender document requirements")).toHaveCount(0);
+  }
   await fieldPage.getByLabel("Visit note").fill("Executive arrived at the synthetic visit.");
   await fieldPage.getByRole("button",{name:"Start appointment"}).click();
   await expect(fieldPage.getByRole("button",{name:"Save note"})).toBeVisible();

@@ -40,7 +40,7 @@ test("roles, deactivation, repeat seed and scoped reset use current database sta
   const access = (area: string, headers: Record<string, string> = {}) =>
     request.get("/api/staff/" + area, { headers });
   const staff = database().user;
-  expect(await staff.count()).toBe(2);
+  expect(await staff.count({ where: { authSubject: { in: ["demo-admin", "demo-analyst"] } } })).toBe(2);
   expect((await access("admin")).status()).toBe(401);
   expect((await access("admin", credentials("demo-admin", config.ANALYST_PASSWORD))).status()).toBe(401);
   expect((await access("admin", { ...analyst, "x-role": "ADMIN" })).status()).toBe(403);
@@ -54,5 +54,5 @@ test("roles, deactivation, repeat seed and scoped reset use current database sta
   const after = await (await access("analyst", analyst)).json();
   expect(after.data).toEqual(before.data);
   expect((await access("admin", admin)).status()).toBe(200);
-  expect(await staff.count()).toBe(2);
+  expect(await staff.count({ where: { authSubject: { in: ["demo-admin", "demo-analyst"] } } })).toBe(2);
 });

@@ -1,3 +1,6 @@
+import { ApplicationReadiness } from "../../../components/application-readiness";
+import { caseReadinessIn, lenderReadinessIn } from "../../../domain/intelligence/readiness";
+import { release02Features } from "../../../domain/release02/features";
 import type {Profile} from "../../../domain/borrower-profile/types";
 import { DocumentProcessing } from "../../../components/document-processing";
 import { BankMonthlySummary } from "../../../components/bank-monthly-summary";
@@ -40,8 +43,15 @@ export default async function CaseDetail({
   const app = await visibleCase(staff.id, (await params).id);
   if (!app) notFound();
   const bankDb=await jobConnection();
-  let bankSummaries;
-  try { bankSummaries=await bankSummariesIn(bankDb,app.id); } finally { await bankDb.end(); }
+  let bankSummaries, readiness, lenderRequirements;
+  try {
+    bankSummaries = await bankSummariesIn(bankDb, app.id);
+    const { INTELLIGENCE_02A, LENDER_V2 } = release02Features();
+    readiness = INTELLIGENCE_02A ? await caseReadinessIn(bankDb, app.id) : null;
+    lenderRequirements = INTELLIGENCE_02A && LENDER_V2 ? await lenderReadinessIn(bankDb, app.id, app.tenant_id) : [];
+  } finally {
+    await bankDb.end();
+  }
   const profileRevision=await database().borrower_profile_revisions.findFirst({where:{application_id:app.id},orderBy:{revision:"desc"}});
   const profile=profileRevision?.payload as unknown as Profile|undefined;
   const documents = await database().documents.findMany({
@@ -164,6 +174,19 @@ export default async function CaseDetail({
         admin={staff.role === "ADMIN"}
       />
       <ApplicationProgress state={app.state} />
+      {readiness && <Card>
+        <CardHeader><CardTitle>Application readiness</CardTitle></CardHeader>
+        <CardContent>
+          <ApplicationReadiness readiness={readiness}/>
+          {lenderRequirements.length > 0 && <details>
+            <summary>Prospective lender document requirements</summary>
+            <ul>{lenderRequirements.map(requirement => <li key={requirement.type}>
+              {requirement.label} · {requirement.reviewed ? "Reviewed evidence available" : "Reviewed evidence needed"}
+              <small> · {requirement.lenders.join(", ")}</small>
+            </li>)}</ul>
+          </details>}
+        </CardContent>
+      </Card>}
       <Card id="borrower-identity">
         <CardHeader><CardTitle>Borrower identity</CardTitle></CardHeader>
         <CardContent>

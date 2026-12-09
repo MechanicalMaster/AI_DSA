@@ -1,0 +1,7 @@
+# Release 02A reference
+
+- [Original supplied intelligence addendum](source/SPEC.md)
+- [T00 repository audit and acceptance map](T00-AUDIT.md)
+- [T01 readiness implementation notes](T01-READINESS.md)
+
+SOURCE.sha256 identifies the supplied ZIP. The bundled synthetic fixture and verifier are test-only.

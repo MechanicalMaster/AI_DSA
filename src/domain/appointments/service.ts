@@ -4,6 +4,7 @@ import type pg from "pg";
 import { transaction, event } from "../cam/service";
 import { digest } from "../cam/context";
 import { lockedBorrower } from "../onboarding/service";
+import { caseReadinessIn } from "../intelligence/readiness";
 import { release02Features } from "../release02/features";
 import { indiaToIso } from "../meetings/time";
 import { WorkflowError } from "../../workflows/transition";
@@ -83,7 +84,7 @@ export async function staffAppointments(actorId: string) {
   enabled();
   return transaction(async db => {
     const actor = await staffIn(db, actorId);
-    const rows = (await db.query(`SELECT v.id,v.kind,v.status,v.version,v.assignee_id,v.preferred_at,v.starts_at,v.ends_at,
+    const rows = (await db.query(`SELECT v.id,v.application_id,v.kind,v.status,v.version,v.assignee_id,v.preferred_at,v.starts_at,v.ends_at,
       v.borrower_note,
       (SELECT jsonb_object_agg(f.key,f.value) FROM
         (SELECT DISTINCT ON(key) key,value_json->>'value' AS value,status FROM facts
@@ -106,6 +107,16 @@ export async function staffAppointments(actorId: string) {
       "SELECT id,auth_subject AS name FROM users WHERE tenant_id=$1 AND role='FIELD_EXECUTIVE' AND active ORDER BY auth_subject",
       [actor.tenant_id],
     )).rows : [];
+    if (release02Features().INTELLIGENCE_02A) {
+      const readinessByCase = new Map<string, Awaited<ReturnType<typeof caseReadinessIn>>>();
+      for (const visit of rows) {
+        if (!["SCHEDULED","IN_PROGRESS"].includes(visit.status)) continue;
+        if (!readinessByCase.has(visit.application_id)) {
+          readinessByCase.set(visit.application_id, await caseReadinessIn(db, visit.application_id));
+        }
+        visit.readiness = readinessByCase.get(visit.application_id);
+      }
+    }
     return { rows, staff, role: actor.role as "ADMIN" | "FIELD_EXECUTIVE" };
   });
 }
