@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
+import { VoiceAnswer } from "./voice-answer";
 import { Button } from "../../components/ui/button";
 import type { fundingConversation } from "../../domain/borrower-profile/funding-conversation";
 
@@ -19,12 +20,21 @@ const questions = {
   outstanding: { label: "What is the current cash-credit outstanding (INR)?" },
 } as const;
 
-export function FundingConversation({ id }: { id: string }) {
+const voiceFields = {
+  purpose: "funding_purpose",
+  requestedAmount: "requested_amount",
+  limit: "cc_limit",
+  outstanding: "cc_outstanding",
+  ccStatus: null,
+} as const;
+
+export function FundingConversation({ id, voiceEnabled }: { id: string; voiceEnabled: boolean }) {
   const router = useRouter();
   const endpoint = "/api/borrower/applications/" + id + "/funding-conversation";
   const [checkpoint, setCheckpoint] = useState<Checkpoint>();
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
+  const [value, setValue] = useState("");
   const [attested, setAttested] = useState(false);
   const heading = useRef<HTMLHeadingElement>(null);
 
@@ -33,6 +43,7 @@ export function FundingConversation({ id }: { id: string }) {
     const result = await response.json();
     if (!response.ok) throw Error(result.error?.message ?? "Unable to load your question.");
     setCheckpoint(result.data);
+    setValue("");
     setAttested(false);
   }
 
@@ -88,6 +99,7 @@ export function FundingConversation({ id }: { id: string }) {
   }
 
   const question = checkpoint?.field ? questions[checkpoint.field] : null;
+  const voiceField = checkpoint?.field ? voiceFields[checkpoint.field] : null;
   return (
     <section className="journey-panel" aria-labelledby="funding-conversation-heading">
       <h2 id="funding-conversation-heading">Funding questions</h2>
@@ -99,11 +111,11 @@ export function FundingConversation({ id }: { id: string }) {
             <label key={checkpoint.field}>
               Your answer
               {"choices" in question ? (
-                <select name="value" required defaultValue="">
+                <select name="value" required value={value} onChange={event => setValue(event.target.value)}>
                   <option value="" disabled>Choose an answer</option>
                   {question.choices.map(([value, label]) => <option key={value} value={value}>{label}</option>)}
                 </select>
-              ) : <input name="value" inputMode="decimal" maxLength={30} required />}
+              ) : <input name="value" inputMode="decimal" maxLength={30} required value={value} onChange={event => setValue(event.target.value)} />}
             </label>
           ) : (
             <>
@@ -123,6 +135,10 @@ export function FundingConversation({ id }: { id: string }) {
               </label>
             </>
           )}
+          {voiceEnabled && question && voiceField && <VoiceAnswer
+            key={checkpoint.version} id={id} field={voiceField} version={checkpoint.applicationVersion}
+            checkpointVersion={checkpoint.version} question={question.label} onAnswer={setValue}
+          />}
           <div className="voice-actions">
             <Button disabled={busy || (!question && !attested)}>{question ? "Save and continue" : "Confirm funding details"}</Button>
             <Button variant="outline" value="RESTART" formNoValidate disabled={busy}>Start over</Button>

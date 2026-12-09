@@ -15,7 +15,7 @@ export async function POST(request:Request,{params}:{params:Promise<{id:string}>
   const bytes=new Uint8Array(size);let offset=0;for(const part of parts){bytes.set(part,offset);offset+=part.length;}
   const form=await new Response(bytes,{headers:{"content-type":request.headers.get("content-type")??""}}).formData();
   const audio=form.get("audio");if(!(audio instanceof File))throw new WorkflowError(400,"Audio recording required.");
-  const data=await transcribeAnswer(token,id,{requestId:form.get("requestId"),expectedVersion:Number(form.get("expectedVersion")),field:form.get("field"),language:form.get("language"),consent:form.get("consent")},audio);
+  const data=await transcribeAnswer(token,id,{requestId:form.get("requestId"),expectedVersion:Number(form.get("expectedVersion")),field:form.get("field"),language:form.get("language"),consent:form.get("consent"),checkpointVersion:form.has("checkpointVersion")?Number(form.get("checkpointVersion")):undefined},audio);
   return Response.json({data,requestId},{headers:privateHeaders});
  }catch(error){const response=actionError(error,requestId);response.headers.set("Cache-Control","no-store");return response;}
 }

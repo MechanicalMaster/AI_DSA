@@ -15,3 +15,5 @@ Implementation is proceeding incrementally at the user’s request. T00 real-dev
 - [T02 shared interface and verification](R02-T02.md)
 
 - [T03 guided funding increment](R02-T03-funding.md)
+
+- [T04 guided funding voice increment](R02-T04-funding-voice.md)

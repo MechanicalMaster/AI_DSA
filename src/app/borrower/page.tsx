@@ -16,6 +16,7 @@ export default async function Borrower() {
   const session = await borrowerSession(token);
   const data =
     session && token ? await readBorrowerProfile(token, session.applicationId) : null;
+  const features = release02Features();
   return (
     <main className="borrower-workspace">
       <p className="eyebrow">Borrower portal · Synthetic demo</p>
@@ -43,7 +44,7 @@ export default async function Borrower() {
             inactivity or expiry, use your invitation and verify your email
             again.
           </p>
-          {data && <Journey id={session.applicationId} data={data} guidedFunding={release02Features().DIY_CONVERSATION} />}
+          {data && <Journey id={session.applicationId} data={data} guidedFunding={features.DIY_CONVERSATION} guidedVoice={features.DIY_VOICE} />}
           <BorrowerSignout />
         </>
       ) : (

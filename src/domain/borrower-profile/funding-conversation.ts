@@ -57,6 +57,26 @@ async function checkpointIn(db: pg.Client, id: string, profileId: string) {
   return { version, answers, field: nextField(answers) };
 }
 
+const voiceFields = {
+  funding_purpose: "purpose",
+  requested_amount: "requestedAmount",
+  cc_limit: "limit",
+  cc_outstanding: "outstanding",
+} as const;
+
+export async function requireFundingVoiceQuestion(
+  db: pg.Client, id: string, field: string, checkpointVersion: number,
+) {
+  requireEnabled();
+  if (!release02Features().DIY_VOICE) throw new WorkflowError(404, "Voice input is unavailable.");
+  const profile = await profileIn(db, id);
+  if (!profile?.completed) throw new WorkflowError(422, "Save your business profile first.");
+  const checkpoint = await checkpointIn(db, id, profile.id);
+  const key = field as keyof typeof voiceFields;
+  if (!Object.hasOwn(voiceFields, key) || checkpoint.field !== voiceFields[key] || checkpoint.version !== checkpointVersion)
+    throw new WorkflowError(409, "The funding question changed. Open the latest question before recording again.");
+}
+
 export async function fundingConversation(token: string, id: string) {
   requireEnabled();
   return transaction(async db => {
