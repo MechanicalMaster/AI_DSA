@@ -9,6 +9,8 @@ datasource db {
 }
 
 model User {
+  lender_catalog_versions lender_catalog_versions[]
+  lender_catalog_publications lender_catalog_publications[]
   field_appointments field_appointments[]
   release_consent_events release_consent_events[]
 
@@ -442,6 +444,7 @@ model evaluations {
 
 /// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
 model policies {
+  lender_catalog_version lender_catalog_versions?
   id           String        @id @db.Uuid
   lender_name  String
   product      String
@@ -1064,4 +1067,44 @@ model field_appointments {
   users User? @relation(fields:[assignee_id],references:[id],onDelete:NoAction,onUpdate:NoAction)
   @@unique([application_id],map:"field_appointment_open_per_case",where:raw("(status = ANY (ARRAY['REQUESTED'::text, 'SCHEDULED'::text, 'IN_PROGRESS'::text]))"))
   @@index([assignee_id,starts_at,ends_at],map:"field_appointment_assignee",where:raw("(status = ANY (ARRAY['SCHEDULED'::text, 'IN_PROGRESS'::text]))"))
+}
+
+model lender_catalog_products {
+  id String @id @db.Uuid
+  tenant_id String @db.Uuid
+  lender_name String
+  product_name String
+  versions lender_catalog_versions[]
+  @@unique([tenant_id,lender_name])
+  @@unique([id,tenant_id])
+}
+
+model lender_catalog_versions {
+  id String @id @db.Uuid
+  product_id String @db.Uuid
+  tenant_id String @db.Uuid
+  revision Int
+  payload Json
+  created_by String? @db.Uuid
+  created_at DateTime @default(now()) @db.Timestamptz(6)
+  legacy_policy_id String? @unique @db.Uuid
+  product lender_catalog_products @relation(fields:[product_id,tenant_id],references:[id,tenant_id],onDelete:NoAction,onUpdate:NoAction)
+  author User? @relation(fields:[created_by],references:[id],onDelete:NoAction,onUpdate:NoAction)
+  legacy_policy policies? @relation(fields:[legacy_policy_id],references:[id],onDelete:NoAction,onUpdate:NoAction)
+  publication lender_catalog_publications?
+  @@unique([product_id,revision])
+  @@unique([id,product_id,tenant_id])
+}
+
+model lender_catalog_publications {
+  id String @id @db.Uuid
+  version_id String @unique @db.Uuid
+  product_id String @db.Uuid
+  tenant_id String @db.Uuid
+  published_by String? @db.Uuid
+  review_note String
+  published_at DateTime @default(now()) @db.Timestamptz(6)
+  version lender_catalog_versions @relation(fields:[version_id,product_id,tenant_id],references:[id,product_id,tenant_id],onDelete:NoAction,onUpdate:NoAction)
+  publisher User? @relation(fields:[published_by],references:[id],onDelete:NoAction,onUpdate:NoAction)
+  @@unique([version_id,product_id,tenant_id])
 }

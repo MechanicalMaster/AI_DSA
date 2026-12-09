@@ -19,3 +19,5 @@ Implementation is proceeding incrementally at the user’s request. T00 real-dev
 - [T04 guided funding voice increment](R02-T04-funding-voice.md)
 
 - [T05–T06 appointments and manual visits](R02-T05-06-appointments.md)
+
+- [T10 versioned lender catalog](R02-T10-catalog.md)

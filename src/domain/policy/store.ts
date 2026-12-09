@@ -15,6 +15,24 @@ export async function seedPolicy() {
       [randomUUID(),policy.lender,policy.product,policy.version,JSON.stringify(policy.rules),policy.terms,hash]);
     const existing=(await db.query("SELECT content_hash FROM policies WHERE lender_name=$1 AND product=$2 AND version=$3",[policy.lender,policy.product,policy.version])).rows[0];
     if(existing.content_hash!==hash) throw new Error("Published policy version has different content.");
+    // On a fresh database the seed runs after the catalog migration.
+    const catalog = (await db.query("SELECT to_regclass('public.lender_catalog_products') AS available")).rows[0].available;
+    if (catalog && policy.lender==="Fictional Bank A" && policy.product==="Inventory dealer finance") {
+      await db.query(`WITH product AS (
+        INSERT INTO lender_catalog_products(id,tenant_id,lender_name,product_name)
+        VALUES ('f0000000-0000-4000-8000-000000000001','c0ed1700-0000-4000-8000-000000000001',$1,$2)
+        ON CONFLICT DO NOTHING
+      ), version AS (
+        INSERT INTO lender_catalog_versions(id,product_id,tenant_id,revision,payload,created_at,legacy_policy_id)
+        SELECT id,'f0000000-0000-4000-8000-000000000001','c0ed1700-0000-4000-8000-000000000001',
+          version,jsonb_build_object('terms',terms_json,'rules',rules_json,'legacy',true),published_at,id
+        FROM policies WHERE lender_name=$1 AND product=$2 AND version=$3
+        ON CONFLICT DO NOTHING RETURNING id,product_id,tenant_id,created_at
+      )
+      INSERT INTO lender_catalog_publications(id,version_id,product_id,tenant_id,review_note,published_at)
+      SELECT id,id,product_id,tenant_id,'Archived legacy policy publication',created_at FROM version`,
+      [policy.lender,policy.product,policy.version]);
+    }
   } finally {await db.end();}
 }
 

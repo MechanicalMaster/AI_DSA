@@ -22,7 +22,7 @@ export async function AppShell({ children }: { children: ReactNode }) {
           CreditOS
         </a>
         <div className="workspace-label">Credit operations</div>
-        <ShellNavigation admin={staff.role === "ADMIN"} appointments={release02Features().FIELD_COPILOT} />
+        <ShellNavigation admin={staff.role === "ADMIN"} appointments={release02Features().FIELD_COPILOT} lenderCatalog={release02Features().LENDER_V2} />
         <div className="sidebar-bottom">
           <div className="demo-note">
             <ShieldCheck size={17} aria-hidden="true" />

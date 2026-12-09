@@ -10,7 +10,7 @@ import {
   X,
 } from "lucide-react";
 import { useEffect, useState, useRef } from "react";
-export function ShellNavigation({ admin, appointments }: { admin: boolean; appointments?: boolean }) {
+export function ShellNavigation({ admin, appointments, lenderCatalog }: { admin: boolean; appointments?: boolean; lenderCatalog?: boolean }) {
   const path = usePathname(),
     [open, setOpen] = useState(false),
     toggle = useRef<HTMLButtonElement>(null);
@@ -31,6 +31,7 @@ export function ShellNavigation({ admin, appointments }: { admin: boolean; appoi
     { href: "/applications", label: "Applications", icon: PanelsTopLeft },
     ...(admin ? [{ href: "/leads", label: "Leads", icon: UsersRound }] : []),
     ...(admin && appointments ? [{ href: "/appointments", label: "Appointments", icon: ListChecks }] : []),
+    ...(admin && lenderCatalog ? [{ href: "/lenders", label: "Lender catalog", icon: ListChecks }] : []),
     { href: "/credit", label: "Credit queries", icon: ListChecks },
     { href: "/", label: "Account", icon: House },
   ];
