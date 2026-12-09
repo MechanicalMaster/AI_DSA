@@ -1,3 +1,4 @@
+import { release02Features } from "../domain/release02/features";
 import { AppShell } from "../components/app-shell";
 import { Layers3, ArrowRight } from "lucide-react";
 import { cookies } from "next/headers";
@@ -7,7 +8,7 @@ import { staffFromTicket, staffTicket, verifyPassword } from "../server/staff";
 async function signIn(form: FormData) {
   "use server";
   const subject = String(form.get("subject"));
-  const actor=await verifyPassword(subject, String(form.get("password")));
+  const actor=await verifyPassword(subject, String(form.get("password")), true);
   if (!actor) redirect("/?error=credentials");
   (await cookies()).set("staff", staffTicket(subject), {
     httpOnly: true,
@@ -16,7 +17,7 @@ async function signIn(form: FormData) {
     maxAge: 1800,
     secure: process.env.APP_BASE_URL?.startsWith("https://"),
   });
-  redirect(actor.role==="ANALYST"?"/analyst":"/applications");
+  redirect(actor.role === "FIELD_EXECUTIVE" ? "/appointments" : actor.role === "ANALYST" ? "/analyst" : "/applications");
 }
 
 async function signOut() {
@@ -66,6 +67,7 @@ export default async function Home({
                 <select name="subject">
                   <option value="demo-admin">Admin</option>
                   <option value="demo-analyst">Analyst</option>
+                  {release02Features().FIELD_COPILOT && process.env.FIELD_PASSWORD && <option value="demo-field">Field executive</option>}
                 </select>
               </label>
             </p>

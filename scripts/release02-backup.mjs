@@ -39,7 +39,7 @@ try {
   await source.connect();
   await source.query("BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY");
   const snapshot = (await source.query("SELECT pg_export_snapshot() AS snapshot")).rows[0].snapshot;
-  const tables = (await source.query("SELECT tablename FROM pg_tables WHERE schemaname='public' AND tablename NOT IN ('_prisma_migrations','release_consent_events','interaction_evidence_sources') ORDER BY tablename")).rows.map(row => row.tablename);
+  const tables = (await source.query("SELECT tablename FROM pg_tables WHERE schemaname='public' AND tablename <> '_prisma_migrations' ORDER BY tablename")).rows.map(row => row.tablename);
   const before = await fingerprint(source, tables);
   const dumpPath = resolve(destination, "database.dump"), out = openSync(dumpPath, "wx", 0o600);
   try { run(docker, ["exec", container, "pg_dump", "-U", "creditos", "-d", "creditos_demo", "-Fc", "--snapshot=" + snapshot], { output: out }); }
@@ -72,7 +72,7 @@ try {
   const after = await fingerprint(restored, tables);
   if (JSON.stringify(before) !== JSON.stringify(after)) throw new Error("Migration changed legacy data.");
   const consentCount = Number((await restored.query("SELECT count(*) AS n FROM release_consent_events")).rows[0].n);
-  if (consentCount !== 0) throw new Error("Migration inferred release consent.");
+  if (consentCount !== (before.release_consent_events?.rows ?? 0)) throw new Error("Migration changed release consent.");
   const unmapped = Number((await restored.query(`SELECT count(*) AS n FROM evidence e WHERE e.source_kind='INTERACTION'
     AND (EXISTS(SELECT 1 FROM borrower_messages b WHERE b.id=e.source_id AND b.application_id=e.application_id)
       OR EXISTS(SELECT 1 FROM meeting_entries m WHERE m.id=e.source_id AND m.application_id=e.application_id AND m.kind IN ('NOTE','TRANSCRIPT')))

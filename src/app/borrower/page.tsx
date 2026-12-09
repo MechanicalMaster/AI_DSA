@@ -2,6 +2,7 @@ import { StatusBadge } from "../../components/case-workspace";
 import { BadgeCheck } from "lucide-react";
 import { readBorrowerProfile } from "../../domain/borrower-profile/service";
 import { release02Features } from "../../domain/release02/features";
+import { AppointmentPanel } from "./appointment-panel";
 import { Journey } from "./journey";
 import { cookies } from "next/headers";
 import { borrowerSession } from "../../domain/borrower/service";
@@ -45,6 +46,7 @@ export default async function Borrower() {
             again.
           </p>
           {data && <Journey id={session.applicationId} data={data} guidedFunding={features.DIY_CONVERSATION} guidedVoice={features.DIY_VOICE} />}
+          {features.FIELD_COPILOT && <AppointmentPanel id={session.applicationId} />}
           <BorrowerSignout />
         </>
       ) : (

@@ -9,6 +9,7 @@ datasource db {
 }
 
 model User {
+  field_appointments field_appointments[]
   release_consent_events release_consent_events[]
 
   id                    String                  @id @default(uuid()) @db.Uuid
@@ -44,6 +45,7 @@ model User {
 }
 
 model applications {
+  field_appointments field_appointments[]
   release_consent_events release_consent_events[]
 
   business_name String?
@@ -609,6 +611,7 @@ model borrower_consents {
 }
 
 model borrower_sessions {
+  field_appointments field_appointments[]
   release_consent_events release_consent_events[]
 
   id                     String                   @id @db.Uuid
@@ -1038,4 +1041,27 @@ model interaction_evidence_sources {
   borrower_messages borrower_messages? @relation(fields:[borrower_message_id,application_id],references:[id,application_id],onDelete:NoAction,onUpdate:NoAction)
   meeting_entries meeting_entries? @relation(fields:[meeting_entry_id,application_id],references:[id,application_id],onDelete:NoAction,onUpdate:NoAction)
   @@unique([evidence_id,application_id])
+}
+
+/// SQL additionally enforces appointment status and time constraints.
+model field_appointments {
+  id String @id @db.Uuid
+  application_id String @db.Uuid
+  tenant_id String @db.Uuid
+  borrower_session_id String @db.Uuid
+  assignee_id String? @db.Uuid
+  kind String
+  preferred_at DateTime @db.Timestamptz(6)
+  borrower_note String
+  status String @default("REQUESTED")
+  starts_at DateTime? @db.Timestamptz(6)
+  ends_at DateTime? @db.Timestamptz(6)
+  version Int @default(1)
+  created_at DateTime @default(now()) @db.Timestamptz(6)
+  updated_at DateTime @default(now()) @db.Timestamptz(6)
+  applications applications @relation(fields:[application_id,tenant_id],references:[id,tenant_id],onDelete:NoAction,onUpdate:NoAction)
+  borrower_sessions borrower_sessions @relation(fields:[borrower_session_id,application_id],references:[id,application_id],onDelete:NoAction,onUpdate:NoAction)
+  users User? @relation(fields:[assignee_id],references:[id],onDelete:NoAction,onUpdate:NoAction)
+  @@unique([application_id],map:"field_appointment_open_per_case",where:raw("(status = ANY (ARRAY['REQUESTED'::text, 'SCHEDULED'::text, 'IN_PROGRESS'::text]))"))
+  @@index([assignee_id,starts_at,ends_at],map:"field_appointment_assignee",where:raw("(status = ANY (ARRAY['SCHEDULED'::text, 'IN_PROGRESS'::text]))"))
 }

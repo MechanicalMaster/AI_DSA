@@ -16,17 +16,21 @@ export async function authenticate(header: string | null) {
   return verifyPassword(subject, decoded.slice(separator + 1));
 }
 
-export async function verifyPassword(subject: string, supplied: string) {
+export async function verifyPassword(subject: string, supplied: string, allowField = false) {
   const config = replayConfig();
   const password = subject === "demo-admin" ? config.ADMIN_PASSWORD :
-    subject === "demo-analyst" ? config.ANALYST_PASSWORD : undefined;
+    subject === "demo-analyst" ? config.ANALYST_PASSWORD :
+      allowField && config.FIELD_COPILOT && subject === "demo-field" ? process.env.FIELD_PASSWORD : undefined;
   if (!password || !timingSafeEqual(digest(password), digest(supplied))) return null;
-  return activeStaff(subject);
+  return activeStaff(subject, allowField);
 }
 
-function activeStaff(subject: string) {
+function activeStaff(subject: string, allowField: boolean) {
+  const role = subject === "demo-field" && allowField && replayConfig().FIELD_COPILOT
+    ? "FIELD_EXECUTIVE" : subject === "demo-admin" ? "ADMIN" : subject === "demo-analyst" ? "ANALYST" : null;
+  if (!role) return null;
   return database().user.findFirst({
-    where: { authSubject: subject, active: true, role: { in: ["ADMIN", "ANALYST"] } },
+    where: { authSubject: subject, active: true, role },
     select: { id: true, tenantId: true, role: true },
   });
 }
@@ -40,10 +44,10 @@ export function staffTicket(subject: string) {
   return payload + "." + sign(payload);
 }
 
-export async function staffFromTicket(ticket?: string) {
-  const match = /^(demo-admin|demo-analyst)\.(\d{13})\.([a-f0-9]{64})$/.exec(ticket ?? "");
+export async function staffFromTicket(ticket?: string, allowField = false) {
+  const match = /^(demo-admin|demo-analyst|demo-field)\.(\d{13})\.([a-f0-9]{64})$/.exec(ticket ?? "");
   if (!match || Number(match[2]) <= Date.now()) return null;
   const expected = sign(match[1] + "." + match[2]);
   if (!timingSafeEqual(Buffer.from(expected), Buffer.from(match[3]))) return null;
-  return activeStaff(match[1]);
+  return activeStaff(match[1], allowField);
 }

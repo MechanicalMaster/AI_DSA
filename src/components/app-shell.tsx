@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
+import { release02Features } from "../domain/release02/features";
 import { staffFromTicket } from "../server/staff";
 import { ArrowUpRight, ShieldCheck, Layers3 } from "lucide-react";
 import { ShellNavigation, Breadcrumbs } from "./shell-navigation";
@@ -21,7 +22,7 @@ export async function AppShell({ children }: { children: ReactNode }) {
           CreditOS
         </a>
         <div className="workspace-label">Credit operations</div>
-        <ShellNavigation admin={staff.role === "ADMIN"} />
+        <ShellNavigation admin={staff.role === "ADMIN"} appointments={release02Features().FIELD_COPILOT} />
         <div className="sidebar-bottom">
           <div className="demo-note">
             <ShieldCheck size={17} aria-hidden="true" />
