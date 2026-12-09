@@ -17,3 +17,19 @@ test("preliminary lender rules use reviewed values and exact decimal thresholds"
   const boundary = rule.parse({...base,field:"requested_amount_inr",type:"mandatory",op:"lte",values:["9999999999999999.01"]});
   assert.equal(matchRule(boundary,"9999999999999999.02"),"FAIL");
 });
+
+import { rankLenders, type RankCandidate } from "../src/domain/lender-catalog/ranking";
+
+test("lender ranking matches the common-scenario cost and score oracle",()=>{
+  const a:RankCandidate = {id:"A",eligible:true,terms:{annualRate:"14",processingFee:"1",fixedFee:"0",tenorDays:180,tatDays:5,collateral:"inventory",purpose:"inventory",repayment:"bullet"}};
+  const b:RankCandidate = {id:"B",eligible:true,terms:{...a.terms,annualRate:"16",processingFee:"0.5",tatDays:3,collateral:"none"}};
+  const result = rankLenders([a,b],"3000000.00",180,"inventory");
+  assert.deepEqual(result.ranked.map(({id,cost,score})=>[id,cost,score]),[
+    ["B","251712.33","97.97"],["A","237123.29","91.50"],
+  ]);
+  assert.equal(rankLenders([a,b],"3000000",181,"inventory").ranked.length,0);
+  assert.equal(rankLenders([a,{...b,eligible:false}],"3000000",180,"inventory").ranked.length,1);
+  assert.equal(rankLenders([a],"3000000",180,null).ranked.length,0);
+  const zero = {...a,terms:{...a.terms,annualRate:"0",processingFee:"0"}};
+  assert.equal(rankLenders([zero,b],"3000000",180,"inventory").ranked.find(row=>row.id==="A")?.cost,"0.00");
+});

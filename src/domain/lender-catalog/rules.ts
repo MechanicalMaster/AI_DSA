@@ -42,6 +42,8 @@ function compareDecimals(a:string,b:string) {
 export const draftSchema = z.object({
   annualRate:decimal, processingFee:decimal, fixedFee:decimal,
   tenorDays:z.number().int().min(1).max(3650), tatDays:z.number().int().min(1).max(365),
+  purpose:z.enum(["inventory","working_capital","equipment","other"]).optional(),
+  repayment:z.enum(["bullet","installments"]).optional(),
   collateral:z.enum(["none","inventory","receivables","property"]),
   documents:z.array(z.enum(["FINANCIALS","BANK","GST","BUREAU"])).max(4),
   rules:z.array(rule).min(1).max(20),

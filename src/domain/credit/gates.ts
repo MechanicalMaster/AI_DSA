@@ -40,7 +40,7 @@ export async function creditReadiness(actorId:string,applicationId:string,analys
   } finally {await db.query("ROLLBACK");await db.end();}
 }
 
-export async function creditReadinessIn(db:pg.Client,actorId:string,applicationId:string,analysisId:string,expectedVersion:number) {
+export async function creditReadinessIn(db:pg.Client,actorId:string,applicationId:string,analysisId:string,expectedVersion:number,policy:"legacy"|"catalog-bank-a"|"catalog"="legacy") {
     const app=(await db.query("SELECT * FROM applications WHERE id=$1 FOR UPDATE",[applicationId])).rows[0];
     const actor=(await db.query("SELECT * FROM users WHERE id=$1 AND active",[actorId])).rows[0];
     if(!app||!actor||actor.role!=="ANALYST"||app.analyst_id!==actor.id||app.tenant_id!==actor.tenant_id) throw new WorkflowError(404,"Case unavailable.");
@@ -49,7 +49,7 @@ export async function creditReadinessIn(db:pg.Client,actorId:string,applicationI
     const analysis=(await db.query("SELECT * FROM analyses WHERE id=$1 AND application_id=$2",[analysisId,applicationId])).rows[0];
     const blockers:string[]=[];
     if(!analysis||analysis.input_hash!==hash||app.current_analysis_id!==analysisId) blockers.push("A current saved analysis is required.");
-    if(["HOLD","REJECTED","SUBMITTED"].includes(app.state)) blockers.push("Reopen the case for current credit review.");
+    if(["HOLD","REJECTED"].includes(app.state)||(app.state==="SUBMITTED"&&policy==="legacy")) blockers.push("Reopen the case for current credit review.");
     const assessment=(await db.query("SELECT result_json FROM credit_assessments WHERE analysis_id=$1",[analysisId])).rows[0]?.result_json;
     if(!assessment||assessment.status==="UNKNOWN") blockers.push("Aligned GST and audited revenue evidence is incomplete.");
     const open=(await db.query("SELECT id FROM credit_findings WHERE application_id=$1 AND status<>'RESOLVED'",[applicationId])).rowCount;
@@ -65,9 +65,11 @@ export async function creditReadinessIn(db:pg.Client,actorId:string,applicationI
       const metrics=analysis.metrics_json as Omit<FinancialResult,"forecast">;
       if(metrics.recommendation.decision!=="INDICATIVE_INVENTORY_FINANCE") blockers.push("Complete and review the financial proposal.");
     }
+    if (policy!=="catalog") {
     const evaluation=(await db.query(`SELECT e.decision FROM evaluations e JOIN policies p ON p.id=e.policy_id
       WHERE e.analysis_id=$1 AND e.application_id=$2 AND p.id=(SELECT id FROM policies ORDER BY version DESC,published_at DESC LIMIT 1)`,[analysisId,applicationId])).rows[0];
     if(!evaluation||evaluation.decision!=="PASS") blockers.push("All five rules of the current lender policy must pass.");
+    }
     if(analysis) {
       const metrics=analysis.metrics_json as Omit<FinancialResult,"forecast">;
       if(Object.values(metrics.ratios).some(v=>v===null)||analysis.forecast_json.length!==6||analysis.forecast_json.some((f:{closing:string|null})=>f.closing===null)) blockers.push("All five ratios and six forecast buckets are required.");

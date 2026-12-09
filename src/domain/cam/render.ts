@@ -1,5 +1,5 @@
 import { chromium } from "playwright";
-import { CamContext } from "./context";
+import type { CamContext } from "./context";
 import { Narrative } from "./schema";
 const escape = (v: unknown) =>
   String(v ?? "Unknown").replace(
@@ -11,8 +11,13 @@ const escape = (v: unknown) =>
   );
 const table = (heads: string[], rows: unknown[][]) =>
   `<table><thead><tr>${heads.map((h) => `<th>${escape(h)}</th>`).join("")}</tr></thead><tbody>${rows.map((r) => `<tr>${r.map((c) => `<td>${escape(c)}</td>`).join("")}</tr>`).join("")}</tbody></table>`;
+export type RenderableCam = Omit<CamContext,"policy"> & {
+  policy:{lender:string;version:number;terms:{annual_rate_pct:number|string;tenor_days:number;
+    processing_fee_pct?:string;fixed_fee_inr?:string;repayment?:string;collateral?:string};
+    result:{results:{id:string;field:string;op:string;threshold:unknown;observed:unknown;result:string}[]}};
+};
 export function camHtml(
-  c: CamContext,
+  c: RenderableCam,
   n: Narrative,
   revision: number,
   signoff: { actorId: string; creditApprovalId: string },
@@ -85,7 +90,12 @@ export function camHtml(
     c.forecast.map((r) => [r.day, r.sourceMonth, r.net, r.closing]),
   )}
   <h2>Indicative structure and limitations</h2><p>Inventory finance; indicative annual rate ${escape(c.policy.terms.annual_rate_pct)}%, tenor ${escape(c.policy.terms.tenor_days)} days. Preliminary fictional policy matching is not lender approval. Historical seasonal proxy; excludes hypothetical new funding. Embedded debt service is not added again. Cash recovery does not establish verified affordability. Independent lender review of timing, costs and repayment source remains required.</p>
-  <h2>Five policy results</h2>${table(
+  ${c.policy.terms.processing_fee_pct !== undefined ? table(
+    ["Lender term", "Indicative value"],
+    [["Processing fee", c.policy.terms.processing_fee_pct + "%"], ["Fixed fee INR", c.policy.terms.fixed_fee_inr],
+      ["Repayment", c.policy.terms.repayment], ["Collateral", c.policy.terms.collateral]],
+  ) : ""}
+  <h2>Policy results</h2>${table(
     ["Rule", "Field", "Operator / threshold", "Observed", "Result"],
     c.policy.result.results.map((r) => [
       r.id,
@@ -99,7 +109,7 @@ export function camHtml(
   <div class="appendix"><h2>Evidence index</h2>${c.evidence.map((e) => `<section><p><b>${escape(e.id)}</b> | document ${escape(e.documentId)} | page ${e.page}</p><p>${escape(e.quote)}</p><p class="ref">SHA256 ${escape(e.sourceHash)}</p></section>`).join("")}</div></body></html>`;
 }
 export async function renderCam(
-  c: CamContext,
+  c: RenderableCam,
   n: Narrative,
   revision: number,
   signoff: { actorId: string; creditApprovalId: string },

@@ -44,7 +44,9 @@ try {
   const dumpPath = resolve(destination, "database.dump"), out = openSync(dumpPath, "wx", 0o600);
   try { run(docker, ["exec", container, "pg_dump", "-U", "creditos", "-d", "creditos_demo", "-Fc", "--snapshot=" + snapshot], { output: out }); }
   finally { closeSync(out); }
-  const objects = (await source.query("SELECT object_key,sha256 FROM documents UNION SELECT object_key,sha256 FROM cams WHERE object_key IS NOT NULL AND sha256 IS NOT NULL")).rows;
+  const packageObjects = tables.includes("lender_packages")
+    ? " UNION SELECT object_key,sha256 FROM lender_packages WHERE sha256 IS NOT NULL" : "";
+  const objects = (await source.query("SELECT object_key,sha256 FROM documents UNION SELECT object_key,sha256 FROM cams WHERE object_key IS NOT NULL AND sha256 IS NOT NULL" + packageObjects)).rows;
   const storage = resolve(process.env.STORAGE_ROOT || ".private");
   const copied = new Set();
   for (const object of objects) {

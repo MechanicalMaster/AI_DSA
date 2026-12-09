@@ -9,6 +9,7 @@ datasource db {
 }
 
 model User {
+  lender_packages lender_packages[]
   lender_catalog_versions lender_catalog_versions[]
   lender_catalog_publications lender_catalog_publications[]
   field_appointments field_appointments[]
@@ -47,6 +48,7 @@ model User {
 }
 
 model applications {
+  lender_packages lender_packages[]
   field_appointments field_appointments[]
   release_consent_events release_consent_events[]
 
@@ -198,6 +200,8 @@ model jobs {
 }
 
 model workflow_events {
+  lender_consents lender_packages[] @relation("LenderShareConsent")
+  lender_approvals lender_packages[] @relation("LenderCamApproval")
   id              String       @id @db.Uuid
   application_id  String       @db.Uuid
   actor_id        String?      @db.Uuid
@@ -280,6 +284,7 @@ model model_runs {
 }
 
 model analyses {
+  lender_packages lender_packages[]
   id                 String              @id @db.Uuid
   application_id     String              @db.Uuid
   input_hash         String
@@ -1097,6 +1102,7 @@ model lender_catalog_versions {
 }
 
 model lender_catalog_publications {
+  packages lender_packages[]
   id String @id @db.Uuid
   version_id String @unique @db.Uuid
   product_id String @db.Uuid
@@ -1107,4 +1113,37 @@ model lender_catalog_publications {
   version lender_catalog_versions @relation(fields:[version_id,product_id,tenant_id],references:[id,product_id,tenant_id],onDelete:NoAction,onUpdate:NoAction)
   publisher User? @relation(fields:[published_by],references:[id],onDelete:NoAction,onUpdate:NoAction)
   @@unique([version_id,product_id,tenant_id])
+}
+
+/// Status, history, exact artifact and dispatch guards are enforced in SQL and the package service.
+model lender_packages {
+  id String @id @db.Uuid
+  application_id String @db.Uuid
+  tenant_id String @db.Uuid
+  product_id String @db.Uuid
+  publication_id String @db.Uuid
+  analysis_id String @db.Uuid
+  actor_id String @db.Uuid
+  basis String
+  recipient String
+  repayment_review String
+  status String @default("CREDIT_APPROVED")
+  mode String
+  object_key String?
+  sha256 String?
+  consent_event_id String? @db.Uuid
+  cam_approval_id String? @db.Uuid
+  provider_message_id String? @unique
+  sent_at DateTime? @db.Timestamptz(6)
+  issue String?
+  created_at DateTime @default(now()) @db.Timestamptz(6)
+  updated_at DateTime @default(now()) @db.Timestamptz(6)
+  application applications @relation(fields:[application_id,tenant_id],references:[id,tenant_id],onDelete:NoAction,onUpdate:NoAction)
+  analysis analyses @relation(fields:[analysis_id,application_id],references:[id,application_id],onDelete:NoAction,onUpdate:NoAction)
+  publication lender_catalog_publications @relation(fields:[publication_id,product_id,tenant_id],references:[version_id,product_id,tenant_id],onDelete:NoAction,onUpdate:NoAction)
+  actor User @relation(fields:[actor_id],references:[id],onDelete:NoAction,onUpdate:NoAction)
+  consent workflow_events? @relation("LenderShareConsent",fields:[consent_event_id],references:[id],onDelete:NoAction,onUpdate:NoAction)
+  cam_approval workflow_events? @relation("LenderCamApproval",fields:[cam_approval_id],references:[id],onDelete:NoAction,onUpdate:NoAction)
+  @@unique([application_id,product_id,basis])
+  @@unique([application_id,product_id],map:"one_dispatched_lender_package",where:raw("(status = ANY (ARRAY['QUEUED'::text, 'SENDING'::text, 'ACCEPTED'::text, 'REPLAY_ACCEPTED'::text, 'UNKNOWN_DELIVERY'::text]))"))
 }

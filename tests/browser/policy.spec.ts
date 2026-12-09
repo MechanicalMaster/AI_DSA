@@ -9,6 +9,9 @@ import { jobConnection,claimDocumentJob,processDocumentJob } from "../../src/wor
 import { claimExtractionJob,processExtractionJob } from "../../src/workflows/extraction-jobs";
 import { fixtureOutput } from "../helpers/pdf-output";
 import { claimFinancialJob,processFinancialJob } from "../../src/domain/financials/snapshots";
+import { lenderCatalog, saveLenderDraft, publishLenderDraft } from "../../src/domain/lender-catalog/service";
+import { catalogMatches } from "../../src/domain/lender-catalog/matches";
+import { reviewDeviation } from "../../src/domain/lender-catalog/deviations";
 import { seedPolicy } from "../../src/domain/policy/store";
 
 test.afterAll(async()=>{await database().$disconnect();});
@@ -74,6 +77,35 @@ test("A13 persists five source-backed policy rules, unknowns and hard-failure HO
     await expect(drawer).toBeVisible();
     await page.screenshot({path:"/tmp/creditos-r02-evidence-desktop.png"});
     await drawer.getByRole("button",{name:"Close evidence"}).click();
+
+    if (process.env.LENDER_V2==="true") {
+      const bank=(await lenderCatalog(admin.id)).find(row=>row.lender_name==="Fictional Bank A")!;
+      const draft=await saveLenderDraft(admin.id,{lender:bank.lender_name,expectedRevision:bank.versions[0].revision,draft:{
+        annualRate:"14",processingFee:"1",fixedFee:"0",tenorDays:180,tatDays:5,collateral:"inventory",purpose:"inventory",repayment:"bullet",
+        documents:[],rules:[
+          {id:"D1",field:"debt_equity",op:"lte",values:["1"],type:"deviable",evidence:"reviewed",reason:"Synthetic reviewed leverage"},
+          {id:"H1",field:"vintage_years",op:"gte",values:["90"],type:"mandatory",evidence:"reviewed",reason:"Synthetic hard threshold"},
+        ],
+      }});
+      await publishLenderDraft(admin.id,{versionId:draft.id,review:"Reviewed synthetic rules for the deviation gate.",confirmed:true});
+      const preview=(await catalogMatches(analyst.id,id!)).find(match=>match.id===draft.id)!;
+      const leverage=preview.rules.find(row=>row.rule.id==="D1")!,hard=preview.rules.find(row=>row.rule.id==="H1")!;
+      expect(leverage.outcome).toBe("DEVIATION");
+      expect(hard.outcome).toBe("FAIL");
+      const review={requestId:randomUUID(),publication:preview.id,basis:preview.basis,ruleId:leverage.rule.id,
+        reason:"Reviewed the cited leverage figure for this exception request.",disposition:"ACCEPT_EXCEPTION_REQUEST",
+        evidence:leverage.sources[0].evidenceId,expectedVersion:preview.version};
+      await expect(reviewDeviation(admin.id,id!,review)).rejects.toMatchObject({status:404});
+      await expect(reviewDeviation(analyst.id,id!,{...review,basis:"0".repeat(64)})).rejects.toMatchObject({status:409});
+      await expect(reviewDeviation(analyst.id,id!,{...review,evidence:randomUUID()})).rejects.toMatchObject({status:422});
+      await expect(reviewDeviation(analyst.id,id!,{...review,ruleId:hard.rule.id,evidence:hard.sources[0].evidenceId})).rejects.toMatchObject({status:422});
+      await reviewDeviation(analyst.id,id!,review);
+      await reviewDeviation(analyst.id,id!,review);
+      const updated=(await catalogMatches(analyst.id,id!)).find(match=>match.id===draft.id)!;
+      expect(updated.status).toBe("Mandatory rule failed");
+      expect(updated.rules.find(row=>row.rule.id==="D1")?.decision.disposition).toBe(review.disposition);
+      expect(await db.approvals.count({where:{application_id:id!}})).toBe(0);
+    }
 
     const { PDFDocument,StandardFonts }=await import("pdf-lib");
     const pdf=await PDFDocument.create(),font=await pdf.embedFont(StandardFonts.Helvetica);

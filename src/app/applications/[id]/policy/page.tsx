@@ -15,14 +15,18 @@ import { CatalogPreview } from "./catalog-preview";
 import { reopen } from "./actions";
 
 export default async function Policy({
-  params,
+  params,searchParams,
 }: {
   params: Promise<{ id: string }>;
+  searchParams:Promise<{days?:string;reviewError?:string}>;
 }) {
   const staff = await staffFromTicket((await cookies()).get("staff")?.value);
   if (!staff) redirect("/");
   const app = await visibleCase(staff.id, (await params).id);
   if (!app) notFound();
+  const query = await searchParams;
+  const requestedDays = Number(query.days);
+  const days = Number.isInteger(requestedDays)&&requestedDays>0&&requestedDays<=3650 ? requestedDays : 180;
   const current = await currentFinancials(app.id);
   const db = await jobConnection();
   try {
@@ -150,7 +154,7 @@ export default async function Policy({
             </p>
           )}
         </section>
-        <CatalogPreview actorId={staff.id} id={app.id} />
+        <CatalogPreview actorId={staff.id} id={app.id} analyst={staff.role==="ANALYST"} days={days} reviewError={query.reviewError} />
         {(app.state === "HOLD" || app.state === "REJECTED") &&
           staff.role === "ANALYST" &&
           app.analyst_id === staff.id && (

@@ -1,4 +1,6 @@
 import { Prisma } from "../../generated/prisma/client";
+import type pg from "pg";
+import { digest } from "../cam/context";
 import { transaction } from "../cam/service";
 import { staffCase } from "../analyst/access";
 import { financialInput } from "../financials/snapshots";
@@ -32,7 +34,10 @@ export function matchRule(rule: Rule, observed: string | null) {
 /** A case-scoped preview over reviewed sources. It never updates approvals, findings, or decisions. */
 export async function catalogMatches(actorId:string,id:string) {
   if (!release02Features().LENDER_V2) return [];
-  return transaction(async db => {
+  return transaction(db => catalogMatchesIn(db,actorId,id));
+}
+
+export async function catalogMatchesIn(db:pg.Client,actorId:string,id:string) {
     const { app } = await staffCase(db,actorId,id);
     const versions = (await db.query(`
       SELECT DISTINCT ON (p.id) p.id,p.lender_name,p.product_name,v.id AS version_id,v.revision,v.payload,v.legacy_policy_id
@@ -47,11 +52,13 @@ export async function catalogMatches(actorId:string,id:string) {
     const source = policyInputs(input,metrics);
     const accepted = (await db.query(`SELECT d.id,d.type FROM documents d JOIN document_reviews r ON r.document_id=d.id AND r.source_hash=d.sha256
       WHERE d.application_id=$1 AND d.status='READY' AND d.extraction_status='PARSED'
-      AND NOT EXISTS(SELECT 1 FROM documents n WHERE n.replaces_id=d.id)`,[id])).rows;
+      AND NOT EXISTS(SELECT 1 FROM documents n WHERE n.replaces_id=d.id) ORDER BY d.id`,[id])).rows;
     const review = (await db.query(`SELECT
-      EXISTS(SELECT 1 FROM analyses WHERE application_id=$1 AND input_hash=$2 AND calc_version=$3) AS current,
+      (SELECT id FROM analyses WHERE application_id=$1 AND input_hash=$2 AND calc_version=$3 AND id=$4) AS current,
       EXISTS(SELECT 1 FROM credit_findings WHERE application_id=$1 AND status<>'RESOLVED') AS unresolved`,
-    [id,hash,calculationVersion])).rows[0];
+    [id,hash,calculationVersion,app.current_analysis_id])).rows[0];
+    const decisions = (await db.query(`SELECT payload FROM workflow_events
+      WHERE application_id=$1 AND type='lender.deviation_reviewed' ORDER BY occurred_at DESC,id DESC`,[id])).rows;
     return drafts.map(({row,draft})=>{
       const rules = draft.rules.map(rule=>{
         const fact = rule.field==="bureau_score" ? null : source[rule.field];
@@ -61,11 +68,17 @@ export async function catalogMatches(actorId:string,id:string) {
       const documents = draft.documents.map(type=>({type,sources:accepted.filter(document=>document.type===type).map(d=>d.id as string)}));
       const status = rules.some(x=>x.rule.type==="mandatory"&&x.outcome==="FAIL") ? "Mandatory rule failed"
         : rules.some(x=>x.rule.type!=="preference"&&x.outcome==="UNKNOWN")||documents.some(d=>!d.sources.length) ? "Evidence incomplete"
-        : !review.current||review.unresolved ? "Review required"
+        : !review.current||review.unresolved||["HOLD","REJECTED"].includes(app.state) ? "Review required"
         : rules.some(x=>x.outcome==="DEVIATION") ? "Exception review required"
         : "Rules satisfied for review";
-      return {id:row.version_id as string,lender:row.lender_name as string,
-        product:row.product_name as string,revision:row.revision as number,status,rules,documents};
+      const basis = digest({version:row.version_id,analysis:review.current,input:hash,rules,documents});
+      const reviewedRules = rules.map(result=>({
+        ...result,
+        decision:decisions.find(({payload})=>payload.basis===basis&&payload.ruleId===result.rule.id)?.payload??null,
+      }));
+      return {id:row.version_id as string,productId:row.id as string,lender:row.lender_name as string,
+        product:row.product_name as string,revision:row.revision as number,status,rules:reviewedRules,documents,basis,
+        terms:draft, analysisId:review.current as string|null, amount:source.requested_amount_inr.value,
+        purpose:input.assumptions?.inventoryPurposeVerified ? "inventory" : null, version:app.version as number};
     });
-  });
 }

@@ -161,7 +161,7 @@ test("UX current reviewed financial cards match the saved snapshot and evidence 
   await page.setViewportSize({ width: 1440, height: 1000 });
   await screenshot(page, "financials-desktop");
   await page.goto(`/applications/${c.id}/policy`);
-  await expect(page.getByRole("row")).toHaveCount(6);
+  await expect(page.getByRole("table",{name:"Lender policy hard rules"}).getByRole("row")).toHaveCount(6);
   await accessible(page);
   await screenshot(page, "policy-desktop");
   const doc = await database().documents.findFirstOrThrow({

@@ -1,3 +1,4 @@
+import { claimLenderSend, processLenderSend } from "./domain/lender-packages/jobs";
 import { pollMeetingControllers,stopMeetingControllers } from "./domain/meetings/controller";
 import {
   pollVoiceControllers,
@@ -71,8 +72,12 @@ try {
             const send = await claimSubmissionJob(db);
             if (send) await processSubmissionJob(send);
             else {
-              const authMail = await claimAuthMailJob(db);
-              if (authMail) await processAuthMailJob(authMail);
+              const lenderSend = await claimLenderSend(db);
+              if (lenderSend) await processLenderSend(lenderSend);
+              else {
+                const authMail = await claimAuthMailJob(db);
+                if (authMail) await processAuthMailJob(authMail);
+              }
             }
           }
         }

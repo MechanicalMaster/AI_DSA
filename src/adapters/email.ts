@@ -14,7 +14,7 @@ export function emailPrerequisites(env:Record<string,string|undefined>=process.e
  if(missing.length)throw new EmailConfigurationError("Configure "+missing.join(", ")+" in .env, then restart the app and worker.");
  if(!recipientSchema.safeParse(env.EMAIL_FROM).success)throw new EmailConfigurationError("EMAIL_FROM must be one verified sender mailbox, without a display name.");
 }
-export type EmailInput={submissionId:string;applicationId:string;revision:number;recipient:string;sha256:string;pdf:Buffer;idempotencyKey:string;mode:"live"|"replay"};
+export type EmailInput={lender?: "Fictional Bank A"|"Fictional NBFC B";submissionId:string;applicationId:string;revision:number;recipient:string;sha256:string;pdf:Buffer;idempotencyKey:string;mode:"live"|"replay"};
 export type EmailAdapter=(input:EmailInput)=>Promise<{providerId:string;mode:"live"|"replay"}>;
 export class EmailRejected extends Error {constructor(public retryable:boolean){super("Email provider rejected the request");}}
 export const emailAdapter:EmailAdapter=async input=>{
@@ -23,7 +23,7 @@ export const emailAdapter:EmailAdapter=async input=>{
  if(process.env.MODE!=="live")throw new Error("Live email requires live mode");
  // No CC/BCC, arbitrary URLs, supplied subject/body or model-directed recipients.
  const response=await fetch("https://api.resend.com/emails",{method:"POST",signal:AbortSignal.timeout(30000),headers:{Authorization:"Bearer "+process.env.EMAIL_API_KEY,"Content-Type":"application/json","Idempotency-Key":input.idempotencyKey},
- body:JSON.stringify({from:process.env.EMAIL_FROM,to:[input.recipient],subject:`CreditOS TEST | ${input.applicationId} | CAM v${input.revision}`,
+ body:JSON.stringify({from:process.env.EMAIL_FROM,to:[input.recipient],subject:`CreditOS TEST | ${input.applicationId} | CAM v${input.revision}${input.lender ? " | "+input.lender : ""}`,
  text:`SYNTHETIC DEMO / DSA draft for independent lender review. Approved CAM revision ${input.revision}. Attachment SHA256: ${input.sha256}. This is not a sanction or a real lender submission.`,
  attachments:[{filename:`CAM-v${input.revision}.pdf`,content:input.pdf.toString("base64")}],tags:[{name:"submission_id",value:input.submissionId}]})});
  if(!response.ok) {

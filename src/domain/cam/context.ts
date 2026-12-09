@@ -23,15 +23,20 @@ export async function loadContext(db:pg.Client,id:string) {
   const evaluation=(await db.query(`SELECT e.*,p.content_hash,p.lender_name,p.version AS policy_version,p.terms_json FROM evaluations e JOIN policies p ON p.id=e.policy_id
     WHERE e.analysis_id=$1 AND e.application_id=$2 AND p.id=(SELECT id FROM policies ORDER BY version DESC,published_at DESC LIMIT 1)`,[analysis.id,id])).rows[0];
   if(!evaluation||evaluation.decision!=="PASS") throw new WorkflowError(422,"Current policy must pass.");
-  const assessment=(await db.query("SELECT result_json FROM credit_assessments WHERE analysis_id=$1",[analysis.id])).rows[0]?.result_json as VarianceResult;
-  const resolutions=(await db.query("SELECT id,reason,resolution_method,evidence_id,adjustment_inr::text,residual_inr::text,basis_hash FROM query_resolutions WHERE application_id=$1 ORDER BY created_at,id",[id])).rows;
-  const evidence=(await db.query(`SELECT e.id,e.document_id AS "documentId",(e.locator->>'page')::int AS page,e.quote,e.source_hash AS "sourceHash"
-    FROM evidence e JOIN documents d ON d.id=e.document_id AND d.application_id=e.application_id
-    WHERE e.application_id=$1 AND d.status='READY' AND d.extraction_status='PARSED' AND d.sha256=e.source_hash
-    AND NOT EXISTS(SELECT 1 FROM documents newer WHERE newer.replaces_id=d.id) ORDER BY e.id`,[id])).rows as EvidenceRef[];
+  const {assessment,resolutions,evidence}=await caseCamEvidence(db,id,analysis.id);
   const bindingHash=digest({analysisId:analysis.id,inputHash:analysis.input_hash,calcVersion:analysis.calc_version,evaluationId:evaluation.id,policyHash:evaluation.content_hash,results:evaluation.results_json});
   return {schemaVersion:1,applicationId:id,borrower:app.display_name as string,analysisId:analysis.id as string,evaluationId:evaluation.id as string,bindingHash,
     input:current.input as FinancialInput,metrics:analysis.metrics_json as Omit<FinancialResult,"forecast">,forecast:analysis.forecast_json as FinancialResult["forecast"],
     assessment,resolutions,evidence,policy:{lender:evaluation.lender_name as string,version:evaluation.policy_version as number,terms:evaluation.terms_json as {annual_rate_pct:number;tenor_days:number},result:evaluation.results_json as ReturnType<typeof evaluatePolicy>}};
 }
 export type CamContext=Awaited<ReturnType<typeof loadContext>>;
+
+export async function caseCamEvidence(db:pg.Client,id:string,analysisId:string) {
+  const assessment=(await db.query("SELECT result_json FROM credit_assessments WHERE analysis_id=$1",[analysisId])).rows[0]?.result_json as VarianceResult;
+  const resolutions=(await db.query("SELECT id,reason,resolution_method,evidence_id,adjustment_inr::text,residual_inr::text,basis_hash FROM query_resolutions WHERE application_id=$1 ORDER BY created_at,id",[id])).rows;
+  const evidence=(await db.query(`SELECT e.id,e.document_id AS "documentId",(e.locator->>'page')::int AS page,e.quote,e.source_hash AS "sourceHash"
+    FROM evidence e JOIN documents d ON d.id=e.document_id AND d.application_id=e.application_id
+    WHERE e.application_id=$1 AND d.status='READY' AND d.extraction_status='PARSED' AND d.sha256=e.source_hash
+    AND NOT EXISTS(SELECT 1 FROM documents newer WHERE newer.replaces_id=d.id) ORDER BY e.id`,[id])).rows as EvidenceRef[];
+  return {assessment,resolutions,evidence};
+}

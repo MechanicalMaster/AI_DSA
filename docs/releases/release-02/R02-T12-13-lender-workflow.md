@@ -1,0 +1,20 @@
+# Lender ranking, deviation review, and independent packages
+
+The case policy workbench ranks published catalog products only when the current preview clears all evidence, credit review and deviation gates. Comparison uses the reviewed request amount, analyst-verified inventory purpose and one disclosed duration. Cost uses decimal simple interest, processing and fixed fees. The weighted score accounts for purpose, cost, collateral and turnaround. Missing purpose or repayment configuration, an incompatible tenor or repayment structure, and unresolved criteria produce an unranked result.
+
+An assigned analyst can record an evidence-linked exception request or rejection for a current deviable rule. The decision binds the published policy, analysis inputs, observed rule outcome and selected reviewed evidence. A newer basis requires a new review. Hard failures and unknowns cannot become deviations. A recorded exception stays ineligible for dispatch. The screen uses a deterministic explanation and the analyst supplies the rationale.
+
+Each catalog package binds one application, lender publication, current analysis, borrower evidence and configured test mailbox. Credit sign-off, CAM generation, exact-PDF sharing consent, CAM approval, and send are distinct actions. The renderer and controlled model narrative are shared with the legacy CAM. The catalog dispatcher rechecks the snapshot, analyst scope, artifact hash, and consent before calling the email adapter. Accepted and uncertain dispatch records are frozen. No automated retry follows an ambiguous outcome. A catalog Bank A dispatch and a legacy Bank A dispatch mutually exclude each other. Existing cases, legacy submissions, and approval pointers stay separate.
+
+Enable only for a controlled demo with LENDER_V2=true and the exact private LENDER_BANK_A_TEST_RECIPIENT and LENDER_NBFC_B_TEST_RECIPIENT settings. Both recipient bindings persist with the credit-approved package. Replay needs a hash-matched recorded CAM output or a test adapter. Live mode uses existing model/extraction and email configuration, and the operator must verify the mailbox receipt separately. The rollout keeps the flag off. Rollback disables it and keeps additive tables and evidence.
+
+## Verification
+
+- Ranking reproduces the release oracle costs and scores and rejects mismatched duration, missing terms and ineligible products. The deviation test verifies active evidence, actor scope, stale input rejection and preservation of hard failures.
+- A two-lender synthetic case exercised named CAM PDFs, protected downloads, distinct recipient consent and explicit approvals. Replayed dispatch did not update the case or the legacy submission table. Publishing a changed lender policy after queueing caused the old package to cancel before any adapter call.
+- A backup, restored migration dry run and file hash checks passed with all 57 prior tables unchanged and six stored objects verified. Private evidence is in .private/backups/r02-t01-2026-12-09T05-20-19.858Z/report.json.
+- Existing legacy submissions retain their original rows and references. There is no historical backfill into the new package table, automatic mailbox receipt confirmation, bureau evidence intake, or reconciliation UI for uncertain catalog sends.
+
+The release run passed the fixture, typecheck, build and 69 unit tests. Browser results were 63 passed, three skipped for disabled features and one prior layout assertion that counted the new tables. After limiting that assertion to the original Bank A table, the final production build and all eight focused browser checks passed. The latter run exercised two separate replay acceptances, staleness cancellation, lender-specific terms in the rendered PDFs, and the preserved global case. Logs are in .private/release/2026-12-09T05-20-29.379Z and .private/release/r02-independent-final-browser.log.
+
+Migration 24 was deployed with LENDER_V2 off after the backup restore drill. The app and worker restarted and public readiness returned HTTP 200. The protected case state, version, CAM and submission count matched. No live package was created, approved or sent.

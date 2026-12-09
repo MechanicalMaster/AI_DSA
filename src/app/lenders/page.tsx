@@ -26,7 +26,7 @@ async function submit(form:FormData) {
       await saveLenderDraft(actor.id,{lender:form.get("lender"),expectedRevision:Number(form.get("expectedRevision")),draft:{
         annualRate:form.get("annualRate"),processingFee:form.get("processingFee"),fixedFee:form.get("fixedFee"),
         tenorDays:Number(form.get("tenorDays")),tatDays:Number(form.get("tatDays")),collateral:form.get("collateral"),
-        documents:form.getAll("documents"),rules,
+        documents:form.getAll("documents"),purpose:form.get("purpose")||undefined,repayment:form.get("repayment")||undefined,rules,
       }});
     }
   } catch (error) {
@@ -89,6 +89,13 @@ export default async function Lenders({searchParams}:{searchParams:Promise<{erro
             <label>Indicative turnaround (days)<input name="tatDays" type="number" min="1" max="365" required/></label>
             <label>Collateral<select name="collateral"><option value="none">None</option><option value="inventory">Inventory</option>
               <option value="receivables">Receivables</option><option value="property">Property</option></select></label>
+            <label>Permitted purpose<select name="purpose">
+              <option value="">Unspecified</option><option value="inventory">Inventory</option>
+              <option value="working_capital">Working capital</option><option value="equipment">Equipment</option><option value="other">Other</option>
+            </select></label>
+            <label>Repayment structure<select name="repayment">
+              <option value="">Unspecified</option><option value="bullet">Bullet</option><option value="installments">Installments</option>
+            </select></label>
             <fieldset><legend>Required documents</legend>
               {Object.entries({FINANCIALS:"Financial statements",BANK:"Bank statements",GST:"GST report",BUREAU:"Reviewed bureau evidence"}).map(([key,label])=>
                 <label className="check-label" key={key}><input type="checkbox" name="documents" value={key}/>{label}</label>)}

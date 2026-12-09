@@ -12,6 +12,11 @@ export async function sendPrerequisites(db:pg.Client,actorId:string,camId:string
  const cam=(await db.query("SELECT * FROM cams WHERE id=$1",[camId])).rows[0];
  if(!cam)throw new WorkflowError(404,"CAM unavailable.");
  const app=await lockedCase(db,actorId,cam.application_id);
+ const catalog=(await db.query("SELECT to_regclass('public.lender_packages') AS present")).rows[0].present;
+ if(catalog&&(await db.query(`SELECT 1 FROM lender_packages lp JOIN lender_catalog_products p ON p.id=lp.product_id
+   WHERE lp.application_id=$1 AND p.lender_name='Fictional Bank A'
+   AND lp.status IN ('QUEUED','SENDING','ACCEPTED','REPLAY_ACCEPTED','UNKNOWN_DELIVERY') LIMIT 1`,[app.id])).rowCount)
+   throw new WorkflowError(409,"Bank A already has a catalog package in dispatch or delivery review.");
  if(app.state!=="CAM_APPROVED"||app.current_cam_id!==cam.id)throw new WorkflowError(409,"Current approved CAM revision required.");
  const context=await loadContext(db,app.id);
  const credit=await requireCurrentApproval(db,app.id,"CREDIT",context.bindingHash);
