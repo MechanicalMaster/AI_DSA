@@ -49,7 +49,7 @@ test("A13 persists five source-backed policy rules, unknowns and hard-failure HO
     await expect(page).toHaveURL(/\/applications$/);
     await page.goto("/applications/"+id+"/policy");
     await expect(page.getByRole("heading",{name:"All five hard rules pass"})).toBeVisible();
-    await expect(page.getByRole("row")).toHaveCount(6);
+    await expect(page.getByRole("table",{name:"Lender policy hard rules"}).getByRole("row")).toHaveCount(6);
     await page.screenshot({path:"/tmp/creditos-t08-policy.png",fullPage:true});
     for (const width of [390, 360]) {
       await page.setViewportSize({width,height:844});

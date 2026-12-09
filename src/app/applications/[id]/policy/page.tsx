@@ -11,6 +11,7 @@ import {
   CaseContext,
   StatusBadge,
 } from "../../../../components/case-workspace";
+import { CatalogPreview } from "./catalog-preview";
 import { reopen } from "./actions";
 
 export default async function Policy({
@@ -149,6 +150,7 @@ export default async function Policy({
             </p>
           )}
         </section>
+        <CatalogPreview actorId={staff.id} id={app.id} />
         {(app.state === "HOLD" || app.state === "REJECTED") &&
           staff.role === "ANALYST" &&
           app.analyst_id === staff.id && (

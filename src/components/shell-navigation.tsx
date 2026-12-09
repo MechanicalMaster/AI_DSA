@@ -90,7 +90,11 @@ export function Breadcrumbs() {
               ? "Credit queries"
               : root === "documents"
                 ? "Source evidence"
-                : "Account"}
+                : root === "appointments"
+                  ? "Appointments"
+                  : root === "lenders"
+                    ? "Lender catalog"
+                    : "Account"}
       </span>
       {parts.length > 1 && (
         <>

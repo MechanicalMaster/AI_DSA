@@ -1,4 +1,6 @@
 import { test,expect } from "@playwright/test";
+import { createCase } from "../../src/domain/applications/cases";
+import { randomUUID } from "node:crypto";
 import { database } from "../../src/server/db";
 import { jobConnection } from "../../src/workflows/document-jobs";
 import { lenderCatalog, saveLenderDraft, publishLenderDraft } from "../../src/domain/lender-catalog/service";
@@ -55,5 +57,12 @@ test("catalog publication is explicit, versioned and isolated from legacy policy
     await expect(publishLenderDraft(analyst.id,{versionId:second.id,review:"Unauthorized publication attempt.",confirmed:true})).rejects.toMatchObject({status:403});
     await expect(q.query("UPDATE lender_catalog_versions SET revision=10 WHERE id=$1",[second.id])).rejects.toThrow("Immutable history");
     expect((await q.query("SELECT * FROM policies ORDER BY id")).rows).toEqual(legacy);
+    const caseId = await createCase(admin.id,{requestId:randomUUID(),name:"Catalog preview check"});
+    await page.goto("/applications/"+caseId+"/policy");
+    const preview = page.getByRole("table",{name:"Fictional NBFC B preliminary rules"});
+    await expect(preview.getByRole("cell",{name:/^UNKNOWN Synthetic vintage minimum/})).toBeVisible();
+    await expect(page.getByText(/Evidence incomplete/)).toBeVisible();
+    await expect(page.getByRole("heading",{name:"Fictional NBFC B · revision 1"})).toBeVisible();
+    expect(await db.approvals.count({where:{application_id:caseId!}})).toBe(0);
   } finally { await q.end(); }
 });

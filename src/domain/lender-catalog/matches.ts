@@ -1,0 +1,71 @@
+import { Prisma } from "../../generated/prisma/client";
+import { transaction } from "../cam/service";
+import { staffCase } from "../analyst/access";
+import { financialInput } from "../financials/snapshots";
+import { calculateFinancials, calculationVersion } from "../financials/engine";
+import { policyInputs } from "../policy/engine";
+import { release02Features } from "../release02/features";
+import { draftSchema, fields, rule } from "./rules";
+import type { z } from "zod";
+
+type Rule = z.infer<typeof rule>;
+
+export function matchRule(rule: Rule, observed: string | null) {
+  if (observed === null) return "UNKNOWN";
+  if (rule.op === "exists") return "PASS";
+  const numeric = fields[rule.field].kind === "number";
+  if (numeric && !/^-?\d+(\.\d+)?$/.test(observed)) return "UNKNOWN";
+  const compare = (target:string) => numeric
+    ? new Prisma.Decimal(observed).cmp(target)
+    : observed === target ? 0 : 1;
+  const [first,second] = rule.values;
+  const matches = {
+    eq: () => compare(first)===0,
+    in: () => rule.values.some(value=>compare(value)===0),
+    gte: () => compare(first)>=0,
+    lte: () => compare(first)<=0,
+    between: () => compare(first)>=0 && compare(second)<=0,
+  }[rule.op]();
+  return matches ? "PASS" : rule.type==="deviable" ? "DEVIATION" : "FAIL";
+}
+
+/** A case-scoped preview over reviewed sources. It never updates approvals, findings, or decisions. */
+export async function catalogMatches(actorId:string,id:string) {
+  if (!release02Features().LENDER_V2) return [];
+  return transaction(async db => {
+    const { app } = await staffCase(db,actorId,id);
+    const versions = (await db.query(`
+      SELECT DISTINCT ON (p.id) p.id,p.lender_name,p.product_name,v.id AS version_id,v.revision,v.payload,v.legacy_policy_id
+      FROM lender_catalog_products p JOIN lender_catalog_versions v ON v.product_id=p.id
+      JOIN lender_catalog_publications q ON q.version_id=v.id
+      WHERE p.tenant_id=$1 AND q.published_at<=now()
+      ORDER BY p.id,v.revision DESC`,[app.tenant_id])).rows;
+    const drafts = versions.filter(row=>!row.legacy_policy_id).map(row=>({row,draft:draftSchema.parse(row.payload)}));
+    if (!drafts.length) return [];
+    const {input,hash} = await financialInput(db,id);
+    const metrics = calculateFinancials({facts:input.facts,assumptions:input.assumptions});
+    const source = policyInputs(input,metrics);
+    const accepted = (await db.query(`SELECT d.id,d.type FROM documents d JOIN document_reviews r ON r.document_id=d.id AND r.source_hash=d.sha256
+      WHERE d.application_id=$1 AND d.status='READY' AND d.extraction_status='PARSED'
+      AND NOT EXISTS(SELECT 1 FROM documents n WHERE n.replaces_id=d.id)`,[id])).rows;
+    const review = (await db.query(`SELECT
+      EXISTS(SELECT 1 FROM analyses WHERE application_id=$1 AND input_hash=$2 AND calc_version=$3) AS current,
+      EXISTS(SELECT 1 FROM credit_findings WHERE application_id=$1 AND status<>'RESOLVED') AS unresolved`,
+    [id,hash,calculationVersion])).rows[0];
+    return drafts.map(({row,draft})=>{
+      const rules = draft.rules.map(rule=>{
+        const fact = rule.field==="bureau_score" ? null : source[rule.field];
+        const observed = fact?.sources.length ? fact.value : null;
+        return {rule,observed,sources:fact?.sources??[],outcome:matchRule(rule,observed)};
+      });
+      const documents = draft.documents.map(type=>({type,sources:accepted.filter(document=>document.type===type).map(d=>d.id as string)}));
+      const status = rules.some(x=>x.rule.type==="mandatory"&&x.outcome==="FAIL") ? "Mandatory rule failed"
+        : rules.some(x=>x.rule.type!=="preference"&&x.outcome==="UNKNOWN")||documents.some(d=>!d.sources.length) ? "Evidence incomplete"
+        : !review.current||review.unresolved ? "Review required"
+        : rules.some(x=>x.outcome==="DEVIATION") ? "Exception review required"
+        : "Rules satisfied for review";
+      return {id:row.version_id as string,lender:row.lender_name as string,
+        product:row.product_name as string,revision:row.revision as number,status,rules,documents};
+    });
+  });
+}
