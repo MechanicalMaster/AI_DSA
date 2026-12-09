@@ -1,3 +1,4 @@
+import { release02Features } from "../release02/features";
 import { bankSummariesIn } from "../banking/read";
 import pg from "pg";
 import { randomUUID } from "node:crypto";
@@ -21,10 +22,10 @@ export async function inputs(db:pg.Client,id:string) {
  const rows=(await db.query(`SELECT f.id,f.key,f.unit,f.value_json,e.quote,e.locator,d.id AS document_id,d.sha256 FROM facts f JOIN evidence e ON e.id=f.evidence_id AND e.application_id=f.application_id
   JOIN documents d ON d.id=e.document_id AND d.application_id=f.application_id WHERE f.application_id=$1 AND f.origin='EXTRACTED' AND f.period='CURRENT'
   AND d.type='FINANCIALS' AND d.status='READY' AND d.extraction_status='PARSED' AND e.source_hash=d.sha256
-  AND NOT EXISTS(SELECT 1 FROM documents newer WHERE newer.replaces_id=d.id) ORDER BY f.created_at,f.id`,[id])).rows;
+  AND NOT EXISTS(SELECT 1 FROM documents newer WHERE newer.replaces_id IN (d.id,d.parent_id)) ORDER BY f.created_at,f.id`,[id])).rows;
  const candidates:Candidate[]=[];
  for(const row of rows) {
-  if(!fields.includes(row.key)||row.unit!==definitions[row.key as Field].unit||row.value_json?.confidence<0.9||row.value_json?.value===null)continue;
+  if(!fields.includes(row.key)||row.unit!==definitions[row.key as Field].unit||!Number.isFinite(row.value_json?.confidence)||row.value_json.confidence<0.9||row.value_json?.value===null)continue;
   try{candidates.push({id:row.id,field:row.key,value:normalizeAnswer(row.key,row.value_json.value),documentId:row.document_id,page:row.locator.page,quote:row.quote,sourceHash:row.sha256});}catch{}
  }
  const basis=Object.fromEntries(fields.map(f=>[f,digest(candidates.filter(c=>c.field===f))])) as Record<Field,string>;
@@ -34,7 +35,7 @@ export async function inputs(db:pg.Client,id:string) {
  for(const row of confirmations)if(row.basis_hash===basis[row.field as Field])confirmed[row.field as Field]=row.value_json.value;
  const question=nextField(confirmed,candidates);
  const proposal=question?(await db.query("SELECT * FROM borrower_messages WHERE application_id=$1 AND field=$2 AND basis_hash=$3 ORDER BY created_at DESC,id DESC LIMIT 1",[id,question.field,basis[question.field]])).rows[0]:null;
- const documents=(await db.query(`SELECT id,type,status,extraction_status,issue,created_at FROM documents d WHERE application_id=$1 AND NOT EXISTS(SELECT 1 FROM documents n WHERE n.replaces_id=d.id) ORDER BY created_at`,[id])).rows;
+ const documents=(await db.query(`SELECT id,type,status,extraction_status,issue,created_at FROM documents d WHERE application_id=$1 AND NOT EXISTS(SELECT 1 FROM documents n WHERE n.replaces_id IN (d.id,d.parent_id)) ORDER BY created_at`,[id])).rows;
  return {candidates,basis,confirmed,bankSummaries:await bankSummariesIn(db,id),question,proposal:proposal?{id:proposal.id,field:proposal.field,value:proposal.value}:null,documents};
 }
 export async function onboarding(token:string,id:string) {
@@ -93,9 +94,13 @@ export async function requestHelp(token:string,id:string,raw:unknown) {
   const {session}=await lockedBorrower(db,token,id,false);
   const previous=(await db.query("SELECT task_id,note FROM borrower_help_requests WHERE application_id=$1 AND request_id=$2",[id,input.requestId])).rows[0];
   if(previous){if(previous.note!==input.note)throw new WorkflowError(409,"Request key reused.");return {taskId:previous.task_id};}
-  const task=(await db.query("INSERT INTO manual_tasks(id,application_id,kind) VALUES($1,$2,'BORROWER_ASSISTANCE') ON CONFLICT(application_id,kind) DO UPDATE SET kind=excluded.kind RETURNING id",[randomUUID(),id])).rows[0];
+  const task=(await db.query("INSERT INTO manual_tasks(id,application_id,kind) VALUES($1,$2,'BORROWER_ASSISTANCE') ON CONFLICT(application_id,kind) DO UPDATE SET status='OPEN' RETURNING id",[randomUUID(),id])).rows[0];
   const requestId=randomUUID();await db.query("INSERT INTO borrower_help_requests(id,application_id,session_id,task_id,note,request_id) VALUES($1,$2,$3,$4,$5,$6)",[requestId,id,session.id,task.id,input.note,input.requestId]);
-  await event(db,id,null,"borrower.help_requested","borrower-help/"+requestId,{schemaVersion:1,actorType:"BORROWER",taskId:task.id});return {taskId:task.id};
+  const brief = release02Features().INTELLIGENCE_02A
+    ? await (await import("../intelligence/readiness")).handoffBriefIn(db,id) : undefined;
+  await event(db,id,null,"borrower.help_requested","borrower-help/"+requestId,{
+   schemaVersion:1,actorType:"BORROWER",taskId:task.id,helpRequestId:requestId,...(brief ? {brief} : {}),
+  });return {taskId:task.id};
  });
 }
 
@@ -137,9 +142,17 @@ export async function submitForReview(token:string,id:string,raw:unknown) {
 }
 
 /** Structured borrower forms retain the same immutable message/confirmation evidence, in one transaction. */
-export async function declareAnswersIn(db:pg.Client,token:string,id:string,answers:Partial<Record<Field,string>>) {
+export async function declareAnswersIn(db:pg.Client,token:string,id:string,answers:Partial<Record<Field,string>>, sources:Partial<Record<Field,string>> = {}) {
  const normalized:Partial<Record<Field,string>>={};for(const [key,value] of Object.entries(answers))normalized[key as Field]=normalizeAnswer(key as Field,value);
  for(const field of fields){const value=normalized[field];if(value===undefined)continue;const {app,session}=await lockedBorrower(db,token,id);const data=await inputs(db,id),messageId=randomUUID(),requestId=randomUUID();
+  const sourceFactId=sources[field];
+  if(sourceFactId) {
+   if(!data.candidates.some(c=>c.field===field&&c.id===sourceFactId&&c.value===value)) {
+    throw new WorkflowError(409,"The proposed value or its source has changed. Refresh to review it.");
+   }
+   await confirmIn(db,token,id,{requestId,expectedVersion:app.version,field,sourceFactId},true,normalized);
+   continue;
+  }
   await db.query("INSERT INTO borrower_messages(id,application_id,session_id,client_message_id,field,value,basis_hash) VALUES($1,$2,$3,$4,$5,$6,$7)",[messageId,id,session.id,requestId,field,value,data.basis[field]]);
   await confirmIn(db,token,id,{requestId,expectedVersion:app.version,field,proposalId:messageId},true,normalized);
  }

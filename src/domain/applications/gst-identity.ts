@@ -45,7 +45,7 @@ export async function gstIdentityReady(db:pg.Client,applicationId:string) {
     JOIN applications a ON a.id=d.application_id JOIN borrowers b ON b.id=a.borrower_id
     LEFT JOIN facts f ON f.evidence_id IN (SELECT id FROM evidence WHERE document_id=d.id) AND f.origin='EXTRACTED' AND f.period='CURRENT'
     WHERE d.application_id=$1 AND d.type='GST' AND d.status='READY' AND d.extraction_status='PARSED'
-    AND NOT EXISTS(SELECT 1 FROM documents n WHERE n.replaces_id=d.id)`,[applicationId])).rows;
+    AND NOT EXISTS(SELECT 1 FROM documents n WHERE n.replaces_id IN (d.id,d.parent_id))`,[applicationId])).rows;
   const norm=(s:string)=>s.replace(/\s+/g,' ').trim().toLowerCase();
   const demo=await demoIdentityIn(db,applicationId);
   const ids=[...new Set(rows.map(r=>r.id))];

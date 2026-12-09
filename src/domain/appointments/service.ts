@@ -85,6 +85,8 @@ export async function staffAppointments(actorId: string) {
   return transaction(async db => {
     const actor = await staffIn(db, actorId);
     const rows = (await db.query(`SELECT v.id,v.application_id,v.kind,v.status,v.version,v.assignee_id,v.preferred_at,v.starts_at,v.ends_at,
+      (SELECT c.granted FROM release_consent_events c WHERE c.application_id=v.application_id
+        AND c.scope='DIY' AND c.purpose='RECORD' ORDER BY c.sequence DESC LIMIT 1) AS prior_diy_voice,
       v.borrower_note,
       (SELECT jsonb_object_agg(f.key,f.value) FROM
         (SELECT DISTINCT ON(key) key,value_json->>'value' AS value,status FROM facts
@@ -92,8 +94,8 @@ export async function staffAppointments(actorId: string) {
           AND key IN ('funding_purpose','requested_amount','category')
          ORDER BY key,created_at DESC,id DESC) f WHERE f.status<>'CONFLICTED') AS briefing,
       (SELECT count(*)::int FROM documents d WHERE d.application_id=v.application_id
-        AND d.status='READY' AND d.extraction_status='PARSED'
-        AND NOT EXISTS(SELECT 1 FROM documents newer WHERE newer.replaces_id=d.id)) AS processed_documents,
+        AND d.status='READY' AND d.extraction_status='PARSED' AND d.type<>'COMPOSITE'
+        AND NOT EXISTS(SELECT 1 FROM documents newer WHERE newer.replaces_id IN (d.id,d.parent_id))) AS processed_documents,
       (SELECT jsonb_agg(jsonb_build_object('id',w.id,'body',w.payload->>'note','at',w.occurred_at) ORDER BY w.occurred_at,w.id)
         FROM workflow_events w WHERE w.application_id=v.application_id AND w.payload->>'appointmentId'=v.id::text
         AND w.type IN ('appointment.start','appointment.note','appointment.complete','appointment.cancel')) AS notes,

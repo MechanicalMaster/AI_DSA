@@ -32,7 +32,10 @@ export async function requirementsIn(db: pg.Client, id: string, saved: Profile, 
     status: saved?.completed ? "CONFIRMED" : saved ? "PROPOSED" : "MISSING", sources: saved ? [saved.id] : [],
   });
 
-  const funding = saved?.profile.funding;
+  const requested = legacy.candidates.filter(candidate => candidate.field === "requested_amount");
+  const requestedValues = requested.map(candidate => candidate.value);
+  const savedAmount = legacy.confirmed.requested_amount;
+  const fundingConflict = new Set(savedAmount === undefined ? requestedValues : [...requestedValues, savedAmount]).size > 1;
   const cc = legacy.candidates.filter(candidate => candidate.field === "cc_limit" || candidate.field === "cc_outstanding");
   const ccConflict = (["cc_limit", "cc_outstanding"] as const).some(field => {
     const values = cc.filter(candidate => candidate.field === field).map(candidate => candidate.value);
@@ -41,27 +44,29 @@ export async function requirementsIn(db: pg.Client, id: string, saved: Profile, 
   });
   item({
     id: "funding", label: "Funding request", section: "funding", phase: "FINANCING", priority: 1,
-    question: "What amount of funding does your business need, and what will it be used for?",
+    question: fundingConflict ? "Can you clarify your requested funding amount?" : "What amount of funding does your business need, and what will it be used for?",
     reason: "Your request helps the team understand the purpose of the application.",
-    status: funding || legacy.confirmed.requested_amount && legacy.confirmed.funding_purpose ? "CONFIRMED" : "MISSING",
-    sources: funding && saved ? [saved.id] : [],
+    status: fundingConflict ? "CONFLICT" : savedAmount && legacy.confirmed.funding_purpose ? "CONFIRMED" :
+      requested.length ? "PROPOSED" : "MISSING",
+    sources: requested.map(candidate => candidate.id),
   });
   item({
     id: "cash-credit", label: "Existing cash credit", section: "funding", phase: "FINANCING", priority: 2,
     question: ccConflict ? "Can you clarify the cash-credit amounts?" : "Does your business have an existing cash-credit facility?",
     reason: ccConflict ? "The saved figures differ and need confirmation." : "This helps the team understand existing borrowing.",
-    status: ccConflict ? "CONFLICT" : funding && funding.ccStatus !== "UNKNOWN" ||
-      legacy.confirmed.cc_limit !== undefined && legacy.confirmed.cc_outstanding !== undefined ? "CONFIRMED" :
+    status: ccConflict ? "CONFLICT" : legacy.confirmed.cc_limit !== undefined && legacy.confirmed.cc_outstanding !== undefined ? "CONFIRMED" :
       cc.length ? "PROPOSED" : "MISSING",
     sources: cc.map(candidate => candidate.id),
   });
 
+  const awaitingClassification = intake.documents.some(doc => !doc.parent_id && doc.type === "UNKNOWN" &&
+    !doc.declared_type && (doc.status === "QUARANTINED" || doc.status === "READY" && doc.extraction_status === "PENDING"));
   for (const [type, display] of Object.entries(documents)) {
     const files = intake.documents.filter(doc => (doc.type === "UNKNOWN" ? doc.declared_type : doc.type) === type);
     const ids: string[] = files.map(file => file.id);
     const conflict = intake.issues.some(issue => issue.documentId && ids.includes(issue.documentId));
     const parsed = intake.types.some(entry => entry.type === type && entry.processed);
-    const processing = files.some(file => file.status === "QUARANTINED" ||
+    const processing = !files.length && awaitingClassification || files.some(file => file.status === "QUARANTINED" ||
       file.status === "READY" && file.extraction_status === "PENDING");
     const status = conflict ? "CONFLICT" : parsed && reviews.some(review => ids.includes(review.id)) ? "REVIEWED" :
       parsed ? "CONFIRMED" : processing ? "PROCESSING" : files.length ? "PROPOSED" : "MISSING";
@@ -80,14 +85,22 @@ export async function requirementsIn(db: pg.Client, id: string, saved: Profile, 
 }
 
 // Called after the staff case or appointment assignment check has succeeded.
-export async function caseReadinessIn(db: pg.Client, id: string) {
+async function caseRequirementsIn(db: pg.Client, id: string) {
   const { profileIn } = await import("../borrower-profile/service");
   const { state, borrower_profile_ready } = (await db.query(
     "SELECT state,borrower_profile_ready FROM applications WHERE id=$1", [id],
   )).rows[0];
   const editable = ["ONBOARDING", "COLLECTING"].includes(state) ||
     Boolean(borrower_profile_ready && ["ASSESSING", "CREDIT_REVIEW"].includes(state));
-  return borrowerReadiness(await requirementsIn(db, id, await profileIn(db, id), await inputs(db, id), await intakeIn(db, id), editable));
+  const legacy = await inputs(db, id);
+  return {
+    confirmed: legacy.confirmed,
+    readiness: borrowerReadiness(await requirementsIn(db, id, await profileIn(db, id), legacy, await intakeIn(db, id), editable)),
+  };
+}
+
+export async function caseReadinessIn(db: pg.Client, id: string) {
+  return (await caseRequirementsIn(db, id)).readiness;
 }
 
 
@@ -110,4 +123,25 @@ export async function lenderReadinessIn(db: pg.Client, id: string, tenantId: str
     lenders: [...lenders].sort(),
     reviewed: accepted.some(document => document.type === type),
   }));
+}
+
+// Captured for assistance routing. Prior DIY permission applies only to its recorded operation.
+export async function handoffBriefIn(db: pg.Client, id: string) {
+  const { readiness, confirmed } = await caseRequirementsIn(db, id);
+  const voice = (await db.query<{ granted: boolean }>(`
+    SELECT granted FROM release_consent_events
+    WHERE application_id=$1 AND scope='DIY' AND purpose='RECORD' ORDER BY sequence DESC LIMIT 1
+  `, [id])).rows[0];
+  return {
+    progress: readiness.progress,
+    known: {
+      businessCategory: confirmed.category ?? null,
+      fundingPurpose: confirmed.funding_purpose ?? null,
+      requestedAmount: confirmed.requested_amount ?? null,
+    },
+    next: readiness.next?.question ?? null,
+    gaps: readiness.items.filter(item => !["CONFIRMED", "REVIEWED"].includes(item.status)),
+    priorDiyVoice: voice?.granted === true ? "PERMITTED_FOR_PRIOR_ANSWER" :
+      voice?.granted === false ? "WITHDRAWN" : "NO_EVENT",
+  } as const;
 }

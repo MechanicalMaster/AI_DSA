@@ -66,6 +66,9 @@ export default async function Appointments({searchParams}: {searchParams:Promise
           <summary>Application progress</summary>
           {visit.readiness.next && <p>{visit.readiness.next.question}</p>}
           <ApplicationReadiness readiness={visit.readiness}/>
+          <p>{visit.prior_diy_voice === true ? "The borrower allowed transcription for a previous answer." :
+            visit.prior_diy_voice === false ? "The most recent DIY recording permission was withdrawn." :
+            "No DIY recording permission is on file."} Ask separately before recording this visit.</p>
         </details>}
         {visit.notes?.map((note: { id:string; body:string; at:string }) => (
           <p key={note.id}><strong>{meetingTime(note.at)}</strong> · {note.body}</p>

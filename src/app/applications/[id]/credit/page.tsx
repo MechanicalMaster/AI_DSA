@@ -40,8 +40,8 @@ export default async function Credit({
     const documents = (
       await db.query(
         `SELECT d.*,EXISTS(SELECT 1 FROM document_reviews r WHERE r.document_id=d.id AND r.source_hash=d.sha256) AS reviewed
-      FROM documents d WHERE d.application_id=$1 AND d.status='READY' AND d.extraction_status='PARSED'
-      AND NOT EXISTS(SELECT 1 FROM documents newer WHERE newer.replaces_id=d.id)`,
+      FROM documents d WHERE d.application_id=$1 AND d.status='READY' AND d.extraction_status='PARSED' AND d.type<>'COMPOSITE'
+      AND NOT EXISTS(SELECT 1 FROM documents newer WHERE newer.replaces_id IN (d.id,d.parent_id))`,
         [app.id],
       )
     ).rows;
@@ -50,7 +50,7 @@ export default async function Credit({
         `SELECT e.id,e.quote FROM facts f JOIN evidence e ON e.id=f.evidence_id
       JOIN documents d ON d.id=e.document_id WHERE f.application_id=$1 AND f.key='reconciliation_adjustment'
       AND f.origin='EXTRACTED' AND d.type='RECONCILIATION' AND d.status='READY' AND d.extraction_status='PARSED'
-      AND NOT EXISTS(SELECT 1 FROM documents newer WHERE newer.replaces_id=d.id)`,
+      AND NOT EXISTS(SELECT 1 FROM documents newer WHERE newer.replaces_id IN (d.id,d.parent_id))`,
         [app.id],
       )
     ).rows;

@@ -42,9 +42,9 @@ export async function uploadPdf(actorId: string|null, applicationId: string, fil
     }
     if (!["DRAFT","ONBOARDING","COLLECTING","ASSESSING","CREDIT_REVIEW","CREDIT_APPROVED","CAM_DRAFT","CAM_APPROVED","SUBMITTED"].includes(app.state))
       throw new WorkflowError(422, "Document changes require credit review.");
-    const duplicate = await tx.documents.findUnique({ where: { application_id_sha256: { application_id: applicationId, sha256 } } });
+    const duplicate = await tx.documents.findFirst({ where: { application_id: applicationId, sha256, parent_id: null } });
     if (duplicate) { if(replacesId)throw new WorkflowError(409,duplicate.id===replacesId?"This is the same PDF as the document being replaced. Choose a corrected file with different contents. If the profile was corrected instead, use Retry extraction.":"This PDF already exists on this case. Choose a different corrected PDF; no replacement was made.");if(declaredType&&duplicate.declared_type&&declaredType!==duplicate.declared_type)throw new WorkflowError(409,"This PDF was already uploaded in a different document category.");return { id: duplicate.id, duplicate: true }; }
-    const replacement = replacesId ? await tx.documents.findFirst({ where: { id: replacesId, application_id: applicationId } }) : null;
+    const replacement = replacesId ? await tx.documents.findFirst({ where: { id: replacesId, application_id: applicationId, parent_id: null } }) : null;
     if (replacesId && !replacement) throw new WorkflowError(404, "Replacement unavailable.");
     if(replacement&&await tx.documents.findFirst({where:{replaces_id:replacement.id}}))throw new WorkflowError(409,"This document has already been replaced. Refresh and replace its current version.");
     const id = randomUUID(), eventId = randomUUID(), objectKey = applicationId + "/" + sha256 + ".pdf";

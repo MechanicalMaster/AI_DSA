@@ -19,8 +19,8 @@ export async function reviewDocument(actorId:string,documentId:string,expectedVe
     if(!actor||actor.role!=="ANALYST"||app.analyst_id!==actor.id||app.tenant_id!==actor.tenant_id) throw new WorkflowError(404,"Document unavailable.");
     if(app.version!==expectedVersion) throw new WorkflowError(409,"Case changed. Refresh before review.");
     if(!["DRAFT","ONBOARDING","COLLECTING","ASSESSING","CREDIT_REVIEW"].includes(app.state)||
-       document.status!=="READY"||document.extraction_status!=="PARSED") throw new WorkflowError(422,"Parsed current document required.");
-    if((await db.query("SELECT id FROM documents WHERE replaces_id=$1",[documentId])).rowCount) throw new WorkflowError(422,"Document replaced.");
+       document.status!=="READY"||document.extraction_status!=="PARSED"||document.type==="COMPOSITE") throw new WorkflowError(422,"Parsed current document required.");
+    if((await db.query("SELECT id FROM documents WHERE replaces_id IN ($1,$2)",[documentId,document.parent_id])).rowCount) throw new WorkflowError(422,"Document replaced.");
     const reviewed=await db.query("INSERT INTO document_reviews(id,document_id,source_hash,actor_id) VALUES($1,$2,$3,$4) ON CONFLICT DO NOTHING RETURNING id",[randomUUID(),documentId,document.sha256,actorId]);
     if(reviewed.rowCount) {
       await db.query("UPDATE applications SET version=version+1,current_analysis_id=NULL WHERE id=$1",[app.id]);
@@ -56,7 +56,7 @@ export async function creditReadinessIn(db:pg.Client,actorId:string,applicationI
     if(open) blockers.push("Resolve all material credit queries with evidence.");
     const reviewed=(await db.query(`SELECT DISTINCT d.type FROM documents d JOIN document_reviews r ON r.document_id=d.id AND r.source_hash=d.sha256
       WHERE d.application_id=$1 AND d.status='READY' AND d.extraction_status='PARSED'
-      AND NOT EXISTS(SELECT 1 FROM documents newer WHERE newer.replaces_id=d.id)`,[applicationId])).rows.map(r=>r.type);
+      AND NOT EXISTS(SELECT 1 FROM documents newer WHERE newer.replaces_id IN (d.id,d.parent_id))`,[applicationId])).rows.map(r=>r.type);
     if(!["FINANCIALS","BANK","GST"].every(t=>reviewed.includes(t))) blockers.push("Review financials, bank and GST documents.");
     if(!await gstIdentityReady(db,applicationId)) blockers.push("Confirm borrower GSTIN and match the GST Entity Profile to the borrower before approval.");
     if(!input.facts.some(f=>f.key==="constitution"&&f.value!==null&&f.unit==="TEXT")) blockers.push("Confirm constitution and critical identity facts.");

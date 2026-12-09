@@ -1,3 +1,4 @@
+import type { handoffBriefIn } from "../../../domain/intelligence/readiness";
 import { ApplicationReadiness } from "../../../components/application-readiness";
 import { caseReadinessIn, lenderReadinessIn } from "../../../domain/intelligence/readiness";
 import { release02Features } from "../../../domain/release02/features";
@@ -103,7 +104,7 @@ export default async function CaseDetail({
     where: { application_id: app.id, status: { not: "RESOLVED" } },
     include: { credit_queries: true },
   });
-  const currentDocuments=documents.filter(d=>!documents.some(n=>n.replaces_id===d.id));
+  const currentDocuments=documents.filter(d=>!documents.some(n=>n.replaces_id===d.id||d.parent_id!==null&&n.replaces_id===d.parent_id));
   const blockedDocuments=currentDocuments.some(d=>d.status==="MANUAL_REVIEW"||d.status==="REJECTED"||d.extraction_status==="MANUAL_REVIEW");
   const pendingDocuments=currentDocuments.some(d=>d.status==="QUARANTINED"||d.status==="READY"&&d.extraction_status==="PENDING");
   const next =
@@ -363,7 +364,7 @@ export default async function CaseDetail({
                 <a href={"/applications/" + app.id}>Refresh document status</a>
               </p>
               <BankMonthlySummary summaries={bankSummaries} sources />
-              <DocumentProcessing canReplace={["DRAFT","ONBOARDING","COLLECTING","ASSESSING","CREDIT_REVIEW","CREDIT_APPROVED","CAM_DRAFT","CAM_APPROVED","SUBMITTED"].includes(app.state)} applicationId={app.id} version={app.version} initial={currentDocuments.map(d=>({id:d.id,type:d.type,status:d.status,extraction_status:d.extraction_status,version:d.version,issue:d.issue}))}/>
+              <DocumentProcessing canReplace={["DRAFT","ONBOARDING","COLLECTING","ASSESSING","CREDIT_REVIEW","CREDIT_APPROVED","CAM_DRAFT","CAM_APPROVED","SUBMITTED"].includes(app.state)} applicationId={app.id} version={app.version} initial={currentDocuments.map(d=>({id:d.id,type:d.type,status:d.status,extraction_status:d.extraction_status,version:d.version,issue:d.issue,parent_id:d.parent_id,first_page:d.first_page,last_page:d.last_page}))}/>
               {currentDocuments.filter(d=>d.status==="MANUAL_REVIEW"&&/Inspection unavailable|Scan attempts exhausted/i.test(d.issue??"")).map(d=><form key={d.id} action={retryDocumentInspection}>
                 <input type="hidden" name="applicationId" value={app.id}/><input type="hidden" name="documentId" value={d.id}/><input type="hidden" name="expectedVersion" value={app.version}/><input type="hidden" name="requestId" value={crypto.randomUUID()}/><button>Retry security checks</button>
               </form>)}
@@ -552,11 +553,27 @@ export default async function CaseDetail({
               )}
               <h3>Assistance requests</h3>
               {help.length ? (
-                help.map((h) => (
-                  <p key={h.id}>
-                    {h.note} · Manual task {h.task_id}
-                  </p>
-                ))
+                help.map((h) => {
+                  const receipt = app.workflow_events.find(event => {
+                    const payload = event.payload as { helpRequestId?: string };
+                    return payload?.helpRequestId === h.id;
+                  });
+                  const brief = (receipt?.payload as { brief?: Awaited<ReturnType<typeof handoffBriefIn>> } | undefined)?.brief;
+                  return <div key={h.id}>
+                    <p>{h.note} · Manual task {h.task_id}</p>
+                    {brief && <details>
+                      <summary>Application progress when assistance was requested</summary>
+                      <ApplicationReadiness readiness={{ progress: brief.progress, items: brief.gaps, next: null }}/>
+                      {brief.known?.businessCategory && <p>Business category · {brief.known.businessCategory}</p>}
+                      {brief.known?.fundingPurpose && <p>Funding purpose · {brief.known.fundingPurpose}</p>}
+                      {brief.known?.requestedAmount && <p>Requested amount · INR {brief.known.requestedAmount}</p>}
+                      {brief.next && <p>{brief.next}</p>}
+                      <p>{brief.priorDiyVoice === "PERMITTED_FOR_PRIOR_ANSWER" ? "DIY recording permission applied to a previous answer." :
+                        brief.priorDiyVoice === "WITHDRAWN" ? "The last DIY recording permission was withdrawn." :
+                        "No DIY recording permission was on file."}</p>
+                    </details>}
+                  </div>;
+                })
               ) : (
                 <p className="text-muted-foreground">
                   No assistance requested.

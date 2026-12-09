@@ -12,7 +12,7 @@ export async function retryInspection(actorId:string,id:string,raw:unknown) {
   const prior=(await db.query("SELECT payload FROM workflow_events WHERE idempotency_key=$1",[key])).rows[0];
   if(prior){if(prior.payload.documentId!==input.documentId||prior.payload.expectedVersion!==input.expectedVersion)throw new WorkflowError(409,"Request key reused.");return;}
   if(app.version!==input.expectedVersion)throw new WorkflowError(409,"Application changed. Refresh before retrying.");
-  const doc=(await db.query("SELECT * FROM documents d WHERE id=$1 AND application_id=$2 AND NOT EXISTS(SELECT 1 FROM documents n WHERE n.replaces_id=d.id) FOR UPDATE",[input.documentId,id])).rows[0];
+  const doc=(await db.query("SELECT * FROM documents d WHERE id=$1 AND application_id=$2 AND NOT EXISTS(SELECT 1 FROM documents n WHERE n.replaces_id IN (d.id,d.parent_id)) FOR UPDATE",[input.documentId,id])).rows[0];
   if(!doc||doc.status!=="MANUAL_REVIEW"||!/Inspection unavailable|Scan attempts exhausted/i.test(doc.issue??""))throw new WorkflowError(422,"Only current documents blocked by an unavailable inspection can be retried. Rejected files require review.");
   const job=(await db.query("UPDATE jobs SET status='PENDING',attempt=0,run_after=now(),lease_token=NULL,lease_until=NULL,last_error=NULL,updated_at=now() WHERE type='document.inspect' AND payload->>'documentId'=$1 AND status='MANUAL_REVIEW' RETURNING id",[doc.id])).rows[0];
   if(!job)throw new WorkflowError(409,"Inspection is already active or unavailable. Refresh.");

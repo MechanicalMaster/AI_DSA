@@ -6,7 +6,7 @@ import { z } from "zod";
 import { extractionSchema } from "../domain/extraction/schema";
 
 export const promptVersion = "extract-v4-financial-schedules";
-export type ExtractionInput = { pdf: Buffer; hash: string; pages: string[]; retry: boolean };
+export type ExtractionInput = { pdf: Buffer; hash: string; pages: string[]; retry: boolean; sourceRange?: boolean };
 export type ExtractionAdapter = (input: ExtractionInput) => Promise<{ raw: unknown; providerId: string | null }>;
 
 export class ExtractionUnavailable extends Error {}
@@ -45,7 +45,7 @@ async function requestExtraction(input:ExtractionInput,pageEntries:{page:number;
   if (!process.env.LLM_API_KEY || !process.env.LLM_MODEL) throw new ExtractionUnavailable("Model configuration missing");
   // Searchable GST reports use the exact parser text as the sole model source.
   // Sending the PDF too can give the model a different table reading order, invalidating evidence quotes.
-  const textOnly = input.pages.some(p=>/Trading Account|Profit and Loss|Balance Sheet/i.test(p)) || input.pages.some(p=>/Withdrawal|Deposit|Transaction date/i.test(p)) || input.pages.some(p=>/Entity\s+Profile/i.test(p)) && input.pages.some(p=>/Supplier-wise Purchases/i.test(p));
+  const textOnly = input.sourceRange || input.pages.some(p=>/Trading Account|Profit and Loss|Balance Sheet/i.test(p)) || input.pages.some(p=>/Withdrawal|Deposit|Transaction date/i.test(p)) || input.pages.some(p=>/Entity\s+Profile/i.test(p)) && input.pages.some(p=>/Supplier-wise Purchases/i.test(p));
   const response = await fetch("https://api.openai.com/v1/responses", {
     method: "POST",
     signal: AbortSignal.timeout(90000),

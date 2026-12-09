@@ -223,10 +223,13 @@ model documents {
   application_id    String             @db.Uuid
   type              String             @default("UNKNOWN")
   sha256            String
-  object_key        String             @unique
+  object_key        String
   status            String             @default("QUARANTINED")
   version           Int                @default(1)
   replaces_id       String?            @db.Uuid
+  parent_id         String?            @db.Uuid
+  first_page        Int?
+  last_page         Int?
   mime              String
   size              Int
   entity            String?
@@ -241,11 +244,15 @@ model documents {
   applications      applications       @relation(fields: [application_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
   documents         documents?         @relation("documentsTodocuments", fields: [replaces_id, application_id], references: [id, application_id], onDelete: NoAction, onUpdate: NoAction)
   other_documents   documents[]        @relation("documentsTodocuments")
+  original_document documents?         @relation("documentRanges", fields: [parent_id, application_id], references: [id, application_id], map: "documents_parent_fk")
+  document_ranges   documents[]        @relation("documentRanges")
   evidence          evidence[]
   model_runs        model_runs[]
   bank_statement_extractions bank_statement_extractions?
 
-  @@unique([application_id, sha256])
+  @@unique([object_key], map: "documents_source_object_key", where: raw("(parent_id IS NULL)"))
+  @@unique([application_id, sha256], map: "documents_source_application_hash", where: raw("(parent_id IS NULL)"))
+  @@unique([parent_id, first_page], map: "documents_parent_first_page", where: raw("(parent_id IS NOT NULL)"))
   @@unique([id, application_id])
 }
 

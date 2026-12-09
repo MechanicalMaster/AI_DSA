@@ -44,7 +44,7 @@ export async function publishedCatalogDraftsIn(db: pg.Client, tenantId: string) 
 export async function acceptedCatalogDocumentsIn(db: pg.Client, id: string) {
     return (await db.query<{id: string; type: string}>(`SELECT d.id,d.type FROM documents d JOIN document_reviews r ON r.document_id=d.id AND r.source_hash=d.sha256
       WHERE d.application_id=$1 AND d.status='READY' AND d.extraction_status='PARSED'
-      AND NOT EXISTS(SELECT 1 FROM documents n WHERE n.replaces_id=d.id) ORDER BY d.id`,[id])).rows;
+      AND NOT EXISTS(SELECT 1 FROM documents n WHERE n.replaces_id IN (d.id,d.parent_id)) ORDER BY d.id`,[id])).rows;
 }
 
 /** A case-scoped preview over reviewed sources. It never updates approvals, findings, or decisions. */

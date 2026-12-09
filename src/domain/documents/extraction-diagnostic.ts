@@ -2,6 +2,7 @@ import { ZodError } from "zod";
 import { ExtractionUnavailable } from "../../adapters/extraction";
 export function extractionDiagnostic(error:unknown) {
  const message=error instanceof Error?error.message:"";
+ if(message==="Composite classification requires review")return {code:"COMPOSITE_REVIEW",message:"The PDF contains pages that could not be assigned confidently. Review the source or upload the sections separately."};
  if(error instanceof ExtractionUnavailable)return {code:"PROVIDER_UNAVAILABLE",message:"The extraction provider is unavailable. Check model access and configuration before retrying."};
  if(message==="Document entity needs review")return {code:"ENTITY_MISMATCH",message:"The business named in this document does not match the application business. Check the profile and source PDF; retrying unchanged inputs will not resolve this."};
  if(message==="Document entity unsupported by source")return {code:"SOURCE_EVIDENCE_INVALID",message:"The extracted document identity could not be verified in the source. Analyst review is required."};

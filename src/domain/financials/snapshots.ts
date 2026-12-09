@@ -18,7 +18,7 @@ export async function financialInput(db: pg.Client, applicationId: string) {
     JOIN document_pages p ON p.document_id=d.id AND p.page=(e.locator->>'page')::int AND p.source_hash=d.sha256
     WHERE s.application_id=$1 AND s.key=f.key AND s.period=f.period AND s.entity_key=f.entity_key
     AND f.origin='REVIEWED' AND f.status='REVIEWED' AND d.status='READY' AND d.extraction_status='PARSED'
-    AND e.source_hash=d.sha256 AND NOT EXISTS(SELECT 1 FROM documents newer WHERE newer.replaces_id=d.id)
+    AND e.source_hash=d.sha256 AND NOT EXISTS(SELECT 1 FROM documents newer WHERE newer.replaces_id IN (d.id,d.parent_id))
     ORDER BY f.key,f.period,f.id`, [applicationId])).rows;
   const facts: FinancialInput["facts"] = rows.map(row => ({
     key:row.key,period:row.period,unit:row.unit,value:typeof row.value_json?.value === "string" ? row.value_json.value : null,

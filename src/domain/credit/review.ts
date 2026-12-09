@@ -13,7 +13,7 @@ async function rawVariance(db:pg.Client,applicationId:string) {
     JOIN documents d ON d.id=e.document_id AND d.application_id=f.application_id
     WHERE f.application_id=$1 AND f.origin='EXTRACTED' AND f.unit='INR' AND ((f.key='revenue' AND d.type='FINANCIALS') OR (f.key='gst_total' AND d.type='GST'))
     AND d.status='READY' AND d.extraction_status='PARSED' AND d.sha256=e.source_hash
-    AND NOT EXISTS(SELECT 1 FROM documents newer WHERE newer.replaces_id=d.id)`,[applicationId])).rows;
+    AND NOT EXISTS(SELECT 1 FROM documents newer WHERE newer.replaces_id IN (d.id,d.parent_id))`,[applicationId])).rows;
   return assessVariance(rows.map(r=>({id:r.id,key:r.key,period:r.period,value:r.value_json?.value??null,
     evidenceId:r.evidenceId,page:r.locator.page,documentId:r.documentId,sourceHash:r.sourceHash})) as VarianceFact[]);
 }
@@ -22,7 +22,7 @@ async function validResolution(db:pg.Client,findingId:string,basisHash:string) {
   return (await db.query(`SELECT r.* FROM query_resolutions r JOIN credit_queries q ON q.id=r.query_id
     JOIN evidence e ON e.id=r.evidence_id AND e.application_id=r.application_id
     LEFT JOIN documents d ON d.id=e.document_id AND d.application_id=r.application_id
-    WHERE q.finding_id=$1 AND r.basis_hash=$2 AND ((r.resolution_method='COMMENT' AND e.source_kind='INTERACTION' AND e.source_hash=r.source_hash) OR (r.resolution_method='DOCUMENT' AND r.source_hash=d.sha256 AND e.source_hash=d.sha256 AND d.status='READY' AND d.extraction_status='PARSED' AND NOT EXISTS(SELECT 1 FROM documents newer WHERE newer.replaces_id=d.id)))
+    WHERE q.finding_id=$1 AND r.basis_hash=$2 AND ((r.resolution_method='COMMENT' AND e.source_kind='INTERACTION' AND e.source_hash=r.source_hash) OR (r.resolution_method='DOCUMENT' AND r.source_hash=d.sha256 AND e.source_hash=d.sha256 AND d.status='READY' AND d.extraction_status='PARSED' AND NOT EXISTS(SELECT 1 FROM documents newer WHERE newer.replaces_id IN (d.id,d.parent_id))))
     ORDER BY r.created_at DESC LIMIT 1`,[findingId,basisHash])).rows[0];
 }
 
@@ -78,7 +78,7 @@ export async function resolveQuery(actorId:string,queryId:string,raw:unknown) {
       AND EXISTS(SELECT 1 FROM facts rf JOIN evidence re ON re.id=rf.evidence_id
         WHERE rf.application_id=f.application_id AND re.document_id=d.id AND rf.key='reconciliation_residual'
         AND rf.period=f.period AND rf.unit='INR' AND (rf.value_json->>'value')::numeric=0)
-      AND NOT EXISTS(SELECT 1 FROM documents newer WHERE newer.replaces_id=d.id) LIMIT 1`,[app.id,input.evidenceId,variance.period])).rows[0];
+      AND NOT EXISTS(SELECT 1 FROM documents newer WHERE newer.replaces_id IN (d.id,d.parent_id)) LIMIT 1`,[app.id,input.evidenceId,variance.period])).rows[0];
     if(!adjustment||adjustment.value_json?.value===null) throw new WorkflowError(422,"Current case reconciliation evidence is required.");
     const amount=new Prisma.Decimal(adjustment.value_json.value);
     const residual=new Prisma.Decimal(variance.amount).sub(amount);
