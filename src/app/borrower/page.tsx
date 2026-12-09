@@ -1,6 +1,7 @@
 import { StatusBadge } from "../../components/case-workspace";
 import { BadgeCheck } from "lucide-react";
 import { readBorrowerProfile } from "../../domain/borrower-profile/service";
+import { release02Features } from "../../domain/release02/features";
 import { Journey } from "./journey";
 import { cookies } from "next/headers";
 import { borrowerSession } from "../../domain/borrower/service";
@@ -42,7 +43,7 @@ export default async function Borrower() {
             inactivity or expiry, use your invitation and verify your email
             again.
           </p>
-          {data && <Journey id={session.applicationId} data={data} />}
+          {data && <Journey id={session.applicationId} data={data} guidedFunding={release02Features().DIY_CONVERSATION} />}
           <BorrowerSignout />
         </>
       ) : (

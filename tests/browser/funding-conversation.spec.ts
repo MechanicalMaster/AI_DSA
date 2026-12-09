@@ -1,0 +1,56 @@
+import { test, expect } from "@playwright/test";
+import { randomUUID } from "node:crypto";
+import { borrowerCase } from "../helpers/borrower-case";
+import { profileFor } from "../helpers/profile";
+import { database } from "../../src/server/db";
+import { readBorrowerProfile } from "../../src/domain/borrower-profile/service";
+
+test.afterAll(async () => { await database().$disconnect(); });
+
+test("borrower funding stays a scoped draft across reload until explicit confirmation", async ({ page, context }) => {
+  test.skip(process.env.DIY_CONVERSATION !== "true", "Enable the guided funding flag for this test");
+  const { id, token } = await borrowerCase();
+  await profileFor(token, id);
+  await context.addCookies([{ name: "borrower", value: token, url: "http://127.0.0.1:3319", httpOnly: true }]);
+  await page.setViewportSize({ width: 360, height: 800 });
+  await page.goto("/borrower");
+
+  const path = "/api/borrower/applications/" + id + "/funding-conversation";
+  const origin = "http://127.0.0.1:3319";
+  const get = async () => (await (await page.request.get(path)).json()).data;
+  const post = (data: object) => page.request.post(path, { data, headers: { origin } });
+  const initial = await get();
+  const command = {
+    requestId: randomUUID(), applicationVersion: initial.applicationVersion, checkpointVersion: initial.version,
+    action: "ANSWER", field: "purpose", value: "Inventory",
+  };
+  expect((await post({ ...command, value: "<script>" })).status()).toBe(422);
+  expect((await post(command)).status()).toBe(200);
+  expect((await post(command)).status()).toBe(200);
+  expect((await post({ ...command, requestId: randomUUID() })).status()).toBe(409);
+  const foreign = await borrowerCase();
+  expect((await page.request.get(path.replace(id, foreign.id))).status()).toBe(404);
+
+  const panel = page.getByRole("region", { name: "Funding questions" });
+  await page.reload();
+  await panel.getByRole("button", { name: "Open funding questions" }).click();
+  await expect(panel.getByRole("heading", { name: /How much funding/ })).toBeFocused();
+  await panel.getByLabel("Your answer").fill("3000000");
+  await panel.getByRole("button", { name: "Save and continue" }).click();
+  await panel.getByRole("combobox", { name: "Your answer" }).selectOption("UNKNOWN");
+  await panel.getByRole("button", { name: "Save and continue" }).click();
+  await expect(panel.getByRole("heading", { name: "Review your funding answers" })).toBeFocused();
+  await expect(panel.getByText("INR 3000000.00")).toBeVisible();
+  expect((await readBorrowerProfile(token, id)).saved?.profile.funding).toBeUndefined();
+  await expect(panel.getByRole("button", { name: "Confirm funding details" })).toBeDisabled();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(360);
+  await panel.screenshot({ path: "/tmp/creditos-r02-funding-mobile.png" });
+  await page.setViewportSize({ width: 1440, height: 1000 });
+  await panel.screenshot({ path: "/tmp/creditos-r02-funding-desktop.png" });
+  await panel.getByLabel("I confirm these funding details.").check();
+  await panel.getByRole("button", { name: "Confirm funding details" }).click();
+  await expect(panel.getByRole("status")).toHaveText("Funding details confirmed and saved.");
+  expect((await readBorrowerProfile(token, id)).saved?.profile.funding).toMatchObject({
+    purpose: "Inventory", requestedAmount: "3000000.00", ccStatus: "UNKNOWN", limit: null, outstanding: null,
+  });
+});

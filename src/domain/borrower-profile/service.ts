@@ -33,11 +33,16 @@ export async function saveProfile(token:string,id:string,raw:unknown){const inpu
  await declareAnswersIn(db,token,id,{constitution:identity.constitution,gstin:registration.gstin,category:identity.category,vintage_years:String(businessVintage(identity.incorporatedOn))});
  await event(db,id,null,'borrower.profile_saved','profile-saved/'+id+'/'+input.requestId,{schemaVersion:1,actorType:'BORROWER',source:'SYNTHETIC_LOOKUP',profileBusinessName:profile.businessName});return {saved:true};
 });}
-export async function saveFunding(token:string,id:string,raw:unknown){const input=z.object({...base,purpose:z.enum(['Inventory','Working capital','Equipment','Other']),requestedAmount:z.string().max(30),ccStatus:z.enum(['NONE','EXISTING','UNKNOWN']),limit:z.string().max(30).optional(),outstanding:z.string().max(30).optional(),affirmed:z.literal(true)}).strict().parse(raw);
- return transaction(async db=>{const {app,session}=await lockedBorrower(db,token,id);if(await previous(db,id,input.requestId,input))return {saved:true};requireVersion(app,input.expectedVersion);const current=await profileIn(db,id);if(!current?.completed)throw new WorkflowError(422,'Save the business profile first.');
+const fundingInput = z.object({...base,purpose:z.enum(['Inventory','Working capital','Equipment','Other']),requestedAmount:z.string().max(30),ccStatus:z.enum(['NONE','EXISTING','UNKNOWN']),limit:z.string().max(30).optional(),outstanding:z.string().max(30).optional(),affirmed:z.literal(true)}).strict();
+
+export function saveFunding(token: string, id: string, raw: unknown) {
+ return transaction(db => saveFundingIn(db, token, id, fundingInput.parse(raw)));
+}
+
+export async function saveFundingIn(db: pg.Client, token: string, id: string, input: z.infer<typeof fundingInput>) {
+ const {app,session}=await lockedBorrower(db,token,id);if(await previous(db,id,input.requestId,input))return {saved:true};requireVersion(app,input.expectedVersion);const current=await profileIn(db,id);if(!current?.completed)throw new WorkflowError(422,'Save the business profile first.');
  let requestedAmount:string,limit:string|null=null,outstanding:string|null=null;try{requestedAmount=normalizeAnswer('requested_amount',input.requestedAmount);if(input.ccStatus==='NONE'){limit='0.00';outstanding='0.00';}if(input.ccStatus==='EXISTING'){limit=normalizeAnswer('cc_limit',input.limit??'');outstanding=normalizeAnswer('cc_outstanding',input.outstanding??'');}}catch(e){throw new WorkflowError(400,e instanceof Error?e.message:'Enter valid INR amounts.');}
  const profile=current.profile;profile.funding={purpose:input.purpose,requestedAmount,ccStatus:input.ccStatus,limit,outstanding};await append(db,id,session.id,input.requestId,profile,true,input);
  await declareAnswersIn(db,token,id,{funding_purpose:input.purpose,requested_amount:requestedAmount,...(limit!==null&&outstanding!==null?{cc_limit:limit,cc_outstanding:outstanding}:{})});return {saved:true};
- });
 }
 export async function suggestLocation(token:string,id:string,raw:unknown){const input=z.object({gstin:z.string().max(20),latitude:z.number().min(-90).max(90),longitude:z.number().min(-180).max(180),accuracy:z.number().nonnegative().max(1000000),consent:z.literal(true)}).strict().parse(raw);return transaction(async db=>{await lockedBorrower(db,token,id);const current=await profileIn(db,id);const registration=current?.profile.identity.registrations.find(r=>r.gstin===input.gstin);if(!registration)throw new WorkflowError(422,'Choose a linked GST registration before capturing location.');return {mode:'STUB_ADDRESS',address:registration.address,city:registration.city,pin:registration.pin,source:'browser',latitude:input.latitude,longitude:input.longitude,accuracy:input.accuracy,consent:true};});}

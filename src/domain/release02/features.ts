@@ -2,6 +2,7 @@ import { z } from "zod";
 
 const flag = z.enum(["true", "false"]).default("false").transform(value => value === "true");
 const schema = z.object({
+  DIY_CONVERSATION: flag,
   DIY_VOICE: flag,
   FIELD_COPILOT: flag,
   LENDER_V2: flag,
