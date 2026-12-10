@@ -7,6 +7,7 @@ const schema = z.object({
   FIELD_COPILOT: flag,
   LENDER_V2: flag,
   INTELLIGENCE_02A: flag,
+  BORROWER_UX_02: flag,
   REMINDER_EMAIL: flag,
 });
 

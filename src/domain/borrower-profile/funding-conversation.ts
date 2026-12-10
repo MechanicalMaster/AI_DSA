@@ -23,8 +23,13 @@ const base = {
   applicationVersion: z.number().int().positive(),
   checkpointVersion: z.number().int().nonnegative(),
 };
+const sourceFields = { requestedAmount: "requested_amount", limit: "cc_limit", outstanding: "cc_outstanding" } as const;
+const sourcesSchema = z.object({ requested_amount: z.uuid().optional(), cc_limit: z.uuid().optional(), cc_outstanding: z.uuid().optional() }).strict();
+const previewSchema = z.object({ field: z.enum(["requestedAmount", "limit", "outstanding"]), value: z.string().max(30) }).strict();
 const commandSchema = z.discriminatedUnion("action", [
-  z.object({ ...base, action: z.literal("ANSWER"), field: z.enum(fields), value: z.string().max(40) }).strict(),
+  z.object({ ...base, action: z.literal("ANSWER"), field: z.enum(fields), value: z.string().max(40), sourceFactId: z.uuid().optional() }).strict(),
+  z.object({ ...base, action: z.literal("EDIT"), field: z.enum(fields), value: z.string().max(40), sourceFactId: z.uuid().optional() }).strict(),
+  z.object({ ...base, ...previewSchema.shape, action: z.literal("PREVIEW") }).strict(),
   z.object({ ...base, action: z.literal("RESTART") }).strict(),
   z.object({ ...base, action: z.literal("CONFIRM"), attested: z.literal(true) }).strict(),
 ]);
@@ -58,7 +63,10 @@ async function checkpointIn(db: pg.Client, id: string, profileId: string | null)
     !(await db.query("SELECT 1 FROM borrower_profile_revisions WHERE application_id=$1 AND completed AND id<>$2 LIMIT 1",
       [id, profileId])).rowCount;
   const answers = latest && (latest.profileId === profileId || firstProfile) ? answersSchema.parse(latest.answers) : {};
-  return { version, answers, field: nextField(answers) };
+  const sourceFacts = latest && (latest.profileId === profileId || firstProfile)
+    ? sourcesSchema.parse(latest.sourceFacts ?? {}) : {};
+  const preview = latest && (latest.profileId === profileId || firstProfile) ? previewSchema.nullable().parse(latest.preview ?? null) : null;
+  return { version, answers, field: nextField(answers), sourceFacts, preview };
 }
 
 const voiceFields = {
@@ -111,7 +119,7 @@ export async function changeFundingConversation(token: string, id: string, raw: 
     )).rows[0]?.payload;
     if (previous) {
       if (previous.commandHash !== digest(command)) throw new WorkflowError(409, "Request key reused.");
-      return { saved: true };
+      return { saved: true, version: Number(previous.version) };
     }
     const profile = await profileIn(db, id);
     const profileId = profile?.completed ? profile.id : null;
@@ -119,15 +127,37 @@ export async function changeFundingConversation(token: string, id: string, raw: 
     if (app.version !== command.applicationVersion || current.version !== command.checkpointVersion)
       throw new WorkflowError(409, "Your application changed. Reload the latest question.");
     let answers = current.answers;
-    if (command.action === "ANSWER") {
-      if (current.field !== command.field) throw new WorkflowError(409, "Answer the current question first.");
+    let sourceFacts = current.sourceFacts;
+    let preview = null;
+    if (command.action === "PREVIEW") {
+      if (!release02Features().BORROWER_UX_02 || current.field !== command.field)
+        throw new WorkflowError(409, "Open the current amount question before editing its draft.");
+      try {
+        normalizeAnswer(sourceFields[command.field], command.value);
+      } catch {
+        throw new WorkflowError(422, "Enter a valid INR amount.");
+      }
+      preview = { field: command.field, value: command.value };
+    }
+    if (command.action === "ANSWER" || command.action === "EDIT") {
+      const editing = command.action === "EDIT" && release02Features().BORROWER_UX_02 && Object.hasOwn(answers, command.field);
+      if (!editing && current.field !== command.field) throw new WorkflowError(409, "Answer the current question first.");
       try {
         answers = answer(answers, command.field, command.value);
+        const sourceField = sourceFields[command.field as keyof typeof sourceFields];
+        if (command.sourceFactId && (!sourceField || !release02Features().INTELLIGENCE_02A))
+          throw new Error("Unexpected proposed source");
+        if (sourceField) sourceFacts = { ...sourceFacts, [sourceField]: command.sourceFactId };
+        if (command.field === "ccStatus" && answers.ccStatus !== "EXISTING") {
+          delete answers.limit;
+          delete answers.outstanding;
+          sourceFacts = { requested_amount: sourceFacts.requested_amount };
+        }
       } catch {
         throw new WorkflowError(422, "Enter an amount in INR or choose one of the listed answers.");
       }
     }
-    if (command.action === "RESTART") answers = {};
+    if (command.action === "RESTART") { answers = {}; sourceFacts = {}; }
     if (command.action === "CONFIRM") {
       if (!profileId) throw new WorkflowError(422, "Save your business profile before confirming funding details.");
       const { purpose, requestedAmount, ccStatus, limit, outstanding } = answers;
@@ -136,14 +166,17 @@ export async function changeFundingConversation(token: string, id: string, raw: 
       await saveFundingIn(db, token, id, {
         purpose, requestedAmount, ccStatus, limit, outstanding, affirmed: true,
         requestId: command.requestId, expectedVersion: app.version,
+        ...(Object.values(sourceFacts).some(Boolean) ? { sourceFacts } : {}),
       });
     }
     await event(db, id, null, type, key, {
       schemaVersion: 1, actorType: "BORROWER", action: command.action,
       version: current.version + 1, profileId,
       answers: command.action === "CONFIRM" ? {} : answers,
+      preview,
+      sourceFacts: command.action === "CONFIRM" ? {} : sourceFacts,
       commandHash: digest(command),
     });
-    return { saved: true };
+    return { saved: true, version: current.version + 1 };
   });
 }
