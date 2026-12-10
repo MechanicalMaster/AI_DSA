@@ -47,13 +47,17 @@ function requireEnabled() {
   if (!release02Features().DIY_CONVERSATION) throw new WorkflowError(404, "Conversation unavailable.");
 }
 
-async function checkpointIn(db: pg.Client, id: string, profileId: string) {
+async function checkpointIn(db: pg.Client, id: string, profileId: string | null) {
   const latest = (await db.query(
     "SELECT payload FROM workflow_events WHERE application_id=$1 AND type=$2 ORDER BY (payload->>'version')::int DESC LIMIT 1",
     [id, type],
   )).rows[0]?.payload;
   const version = Number(latest?.version ?? 0);
-  const answers = latest?.profileId === profileId ? answersSchema.parse(latest.answers) : {};
+  // Drafts started before identity can carry into the first confirmed profile only.
+  const firstProfile = latest?.profileId === null && profileId !== null &&
+    !(await db.query("SELECT 1 FROM borrower_profile_revisions WHERE application_id=$1 AND completed AND id<>$2 LIMIT 1",
+      [id, profileId])).rowCount;
+  const answers = latest && (latest.profileId === profileId || firstProfile) ? answersSchema.parse(latest.answers) : {};
   return { version, answers, field: nextField(answers) };
 }
 
@@ -70,8 +74,7 @@ export async function requireFundingVoiceQuestion(
   requireEnabled();
   if (!release02Features().DIY_VOICE) throw new WorkflowError(404, "Voice input is unavailable.");
   const profile = await profileIn(db, id);
-  if (!profile?.completed) throw new WorkflowError(422, "Save your business profile first.");
-  const checkpoint = await checkpointIn(db, id, profile.id);
+  const checkpoint = await checkpointIn(db, id, profile?.completed ? profile.id : null);
   const key = field as keyof typeof voiceFields;
   if (!Object.hasOwn(voiceFields, key) || checkpoint.field !== voiceFields[key] || checkpoint.version !== checkpointVersion)
     throw new WorkflowError(409, "The funding question changed. Open the latest question before recording again.");
@@ -82,8 +85,8 @@ export async function fundingConversation(token: string, id: string) {
   return transaction(async db => {
     const { app } = await lockedBorrower(db, token, id);
     const profile = await profileIn(db, id);
-    if (!profile?.completed) throw new WorkflowError(422, "Save your business profile first.");
-    return { ...await checkpointIn(db, id, profile.id), applicationVersion: app.version };
+    const profileId = profile?.completed ? profile.id : null;
+    return { ...await checkpointIn(db, id, profileId), applicationVersion: app.version, profileReady: profileId !== null };
   });
 }
 
@@ -111,8 +114,8 @@ export async function changeFundingConversation(token: string, id: string, raw: 
       return { saved: true };
     }
     const profile = await profileIn(db, id);
-    if (!profile?.completed) throw new WorkflowError(422, "Save your business profile first.");
-    const current = await checkpointIn(db, id, profile.id);
+    const profileId = profile?.completed ? profile.id : null;
+    const current = await checkpointIn(db, id, profileId);
     if (app.version !== command.applicationVersion || current.version !== command.checkpointVersion)
       throw new WorkflowError(409, "Your application changed. Reload the latest question.");
     let answers = current.answers;
@@ -126,6 +129,7 @@ export async function changeFundingConversation(token: string, id: string, raw: 
     }
     if (command.action === "RESTART") answers = {};
     if (command.action === "CONFIRM") {
+      if (!profileId) throw new WorkflowError(422, "Save your business profile before confirming funding details.");
       const { purpose, requestedAmount, ccStatus, limit, outstanding } = answers;
       if (current.field || !purpose || !requestedAmount || !ccStatus)
         throw new WorkflowError(422, "Complete the funding questions before confirming.");
@@ -136,7 +140,7 @@ export async function changeFundingConversation(token: string, id: string, raw: 
     }
     await event(db, id, null, type, key, {
       schemaVersion: 1, actorType: "BORROWER", action: command.action,
-      version: current.version + 1, profileId: profile.id,
+      version: current.version + 1, profileId,
       answers: command.action === "CONFIRM" ? {} : answers,
       commandHash: digest(command),
     });

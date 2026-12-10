@@ -1,7 +1,7 @@
 import { test, expect } from "@playwright/test";
 import { randomUUID } from "node:crypto";
 import { borrowerCase } from "../helpers/borrower-case";
-import { profileFor } from "../helpers/profile";
+import { fillProfile } from "../helpers/profile";
 import { database } from "../../src/server/db";
 import { readBorrowerProfile } from "../../src/domain/borrower-profile/service";
 
@@ -10,7 +10,6 @@ test.afterAll(async () => { await database().$disconnect(); });
 test("borrower funding stays a scoped draft across reload until explicit confirmation", async ({ page, context }) => {
   test.skip(process.env.DIY_CONVERSATION !== "true", "Enable the guided funding flag for this test");
   const { id, token } = await borrowerCase();
-  await profileFor(token, id);
   await context.addCookies([{ name: "borrower", value: token, url: "http://127.0.0.1:3319", httpOnly: true }]);
   await page.setViewportSize({ width: 360, height: 800 });
   await page.addInitScript(() => {
@@ -38,10 +37,13 @@ test("borrower funding stays a scoped draft across reload until explicit confirm
 
   const panel = page.getByRole("region", { name: "Funding questions" });
   await page.reload();
-  await panel.getByRole("button", { name: "Open funding questions" }).click();
+  const voice = process.env.DIY_VOICE === "true";
+  const start = panel.getByRole("button", { name: voice ? "Start with voice" : "Open funding questions" });
+  await expect(start).toBeVisible();
+  expect(await panel.evaluate(el => Boolean(el.compareDocumentPosition(document.querySelector("#identity")!) & Node.DOCUMENT_POSITION_FOLLOWING))).toBe(true);
+  await start.click();
   await expect(panel.getByRole("heading", { name: /How much funding/ })).toBeFocused();
   if (process.env.DIY_VOICE === "true") {
-    await panel.getByText("Talk through your application", { exact: true }).click();
     await expect(panel.getByRole("button", { name: "Record answer" })).toBeDisabled();
     await panel.getByLabel(/I agree to OpenAI processing/).check();
     await panel.getByRole("button", { name: "Record answer" }).click();
@@ -59,6 +61,10 @@ test("borrower funding stays a scoped draft across reload until explicit confirm
   await panel.screenshot({ path: "/tmp/creditos-r02-funding-mobile.png" });
   await page.setViewportSize({ width: 1440, height: 1000 });
   await panel.screenshot({ path: "/tmp/creditos-r02-funding-desktop.png" });
+  await expect(panel.getByLabel("I confirm these funding details.")).toBeDisabled();
+  await fillProfile(page);
+  await expect(panel.getByLabel("I confirm these funding details.")).toBeEnabled();
+  await expect(panel.getByText("INR 3000000.00")).toBeVisible();
   await panel.getByLabel("I confirm these funding details.").check();
   await panel.getByRole("button", { name: "Confirm funding details" }).click();
   await expect(panel.getByRole("status")).toHaveText("Funding details confirmed and saved.");
@@ -72,7 +78,6 @@ test("guided speech requires consent for the current checkpoint and never saves 
   const { transcribeAnswer, voiceConsentVersion } = await import("../../src/domain/onboarding/voice");
   const { fundingConversation, changeFundingConversation } = await import("../../src/domain/borrower-profile/funding-conversation");
   const { id, token } = await borrowerCase();
-  await profileFor(token, id);
   const first = await fundingConversation(token, id);
   const audio = new File(["synthetic-test"], "answer.webm", { type: "audio/webm" });
   const input = { expectedVersion: first.applicationVersion, checkpointVersion: first.version,
