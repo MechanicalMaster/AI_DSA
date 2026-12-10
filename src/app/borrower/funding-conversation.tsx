@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState, type FormEvent } from "react";
+import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
 import { VoiceAnswer } from "./voice-answer";
 import { Button } from "../../components/ui/button";
@@ -28,7 +28,7 @@ const voiceFields = {
   ccStatus: null,
 } as const;
 
-export function FundingConversation({ id, voiceEnabled }: { id: string; voiceEnabled: boolean }) {
+export function FundingConversation({ id, voiceEnabled, applicationVersion }: { id: string; voiceEnabled: boolean; applicationVersion: number }) {
   const router = useRouter();
   const endpoint = "/api/borrower/applications/" + id + "/funding-conversation";
   const [checkpoint, setCheckpoint] = useState<Checkpoint>();
@@ -38,14 +38,20 @@ export function FundingConversation({ id, voiceEnabled }: { id: string; voiceEna
   const [attested, setAttested] = useState(false);
   const heading = useRef<HTMLHeadingElement>(null);
 
-  async function load() {
+  const load = useCallback(async () => {
     const response = await fetch(endpoint);
     const result = await response.json();
     if (!response.ok) throw Error(result.error?.message ?? "Unable to load your question.");
     setCheckpoint(result.data);
     setValue("");
     setAttested(false);
-  }
+  }, [endpoint]);
+
+  const checkpointApplicationVersion = checkpoint?.applicationVersion;
+  useEffect(() => {
+    if (checkpointApplicationVersion === undefined || checkpointApplicationVersion === applicationVersion) return;
+    void load().catch(() => setMessage("Unable to refresh your question. Reopen your application to continue."));
+  }, [applicationVersion, checkpointApplicationVersion, load]);
 
   async function open() {
     setBusy(true);
@@ -101,12 +107,17 @@ export function FundingConversation({ id, voiceEnabled }: { id: string; voiceEna
   const question = checkpoint?.field ? questions[checkpoint.field] : null;
   const voiceField = checkpoint?.field ? voiceFields[checkpoint.field] : null;
   return (
-    <section className="journey-panel" aria-labelledby="funding-conversation-heading">
+    <section id="guided-funding" className="journey-panel" aria-labelledby="funding-conversation-heading">
       <h2 id="funding-conversation-heading">Funding questions</h2>
-      <p>Answer one question at a time. Your draft is saved between visits.</p>
+      <p>{voiceEnabled ? "Start by voice, or type an answer. Your draft is saved between visits." : "Answer one question at a time. Your draft is saved between visits."}</p>
+      {voiceEnabled && !checkpoint && <p><a href="#identity">Enter your business details first</a></p>}
       {checkpoint ? (
         <form onSubmit={submit}>
           <h3 ref={heading} tabIndex={-1}>{question?.label ?? "Review your funding answers"}</h3>
+          {voiceEnabled && question && voiceField && <VoiceAnswer
+            key={checkpoint.version} id={id} field={voiceField} version={checkpoint.applicationVersion}
+            checkpointVersion={checkpoint.version} question={question.label} onAnswer={setValue} initiallyOpen
+          />}
           {question ? (
             <label key={checkpoint.field}>
               Your answer
@@ -129,22 +140,20 @@ export function FundingConversation({ id, voiceEnabled }: { id: string; voiceEna
                   <dt>Outstanding</dt><dd>INR {checkpoint.answers.outstanding}</dd>
                 </>}
               </dl>
+              {!checkpoint.profileReady && <p><a href="#identity">Save your business profile</a> to confirm these funding answers.</p>}
               <label className="check-label">
-                <input type="checkbox" checked={attested} onChange={event => setAttested(event.target.checked)} />
+                <input type="checkbox" checked={attested} disabled={!checkpoint.profileReady} onChange={event => setAttested(event.target.checked)} />
                 I confirm these funding details.
               </label>
             </>
           )}
-          {voiceEnabled && question && voiceField && <VoiceAnswer
-            key={checkpoint.version} id={id} field={voiceField} version={checkpoint.applicationVersion}
-            checkpointVersion={checkpoint.version} question={question.label} onAnswer={setValue}
-          />}
+
           <div className="voice-actions">
-            <Button disabled={busy || (!question && !attested)}>{question ? "Save and continue" : "Confirm funding details"}</Button>
+            <Button disabled={busy || (!question && (!attested || !checkpoint.profileReady))}>{question ? "Save and continue" : "Confirm funding details"}</Button>
             <Button variant="outline" value="RESTART" formNoValidate disabled={busy}>Start over</Button>
           </div>
         </form>
-      ) : <Button type="button" disabled={busy} onClick={() => void open()}>Open funding questions</Button>}
+      ) : <Button type="button" disabled={busy} onClick={() => void open()}>{voiceEnabled ? "Start with voice" : "Open funding questions"}</Button>}
       <p role="status">{message}</p>
     </section>
   );
