@@ -11,5 +11,11 @@ The credit history screen appears when mock bureau is available. Each person or 
 ## Rollout
 
 - Enable `BORROWER_UX_02=true`, `INTELLIGENCE_02A=true` and `DIY_CONVERSATION=true` for the redesigned borrower workspace. Set `DIY_VOICE=true` to enable recording. In replay, set `MOCK_BUREAU=true` to verify the synthetic consent screen.
-- UX-02 adds no migrations. Its underlying Release 02A features require the existing Release 02A migrations and the matching worker. The public demo has an earlier schema and build. Use a separate synthetic replay database for acceptance, then take a verified backup and coordinate the web and worker rollout before enabling the public workspace.
+- UX-02 adds no migrations. Its underlying Release 02A features require the existing Release 02A migrations and the matching worker. Use a separate synthetic replay database for acceptance. For future upgrades, coordinate the web and worker rollout with the database migration and follow the applicable backup plan.
 - For local verification, build with `CREDITOS_ISOLATED_BUILD=true` and run `pnpm test:e2e borrower-ux` with the workspace flags above and an isolated replay database. Run the existing browser suite separately with `BORROWER_UX_02=false` to exercise the earlier interface and Release 02 workflows.
+
+## Public demo rollout
+
+On 10 December 2026, the public demo moved to UX-02 build commit `c8cae25`. Release 02A migrations 025–027 were applied, and the web app and worker were restarted. The owner requested removal of the two demo cases without a backup. Staff accounts and the lender catalog were retained.
+
+A temporary synthetic case verified the invitation, OTP, borrower home, funding checkpoint and staff list. The worker was paused for this check, and the temporary case was removed before processing resumed. The public health endpoint and borrower route responded after restart. Mock bureau consent remains available in replay.
