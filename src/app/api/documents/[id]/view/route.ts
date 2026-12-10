@@ -1,3 +1,4 @@
+import { bureauDocumentAllowed } from "../../../../../domain/bureau/intake";
 import { cookies } from "next/headers";
 import { z } from "zod";
 import { readFile } from "node:fs/promises";
@@ -17,6 +18,8 @@ export async function GET(_request: Request, { params }: { params: Promise<{ id:
   if (!z.uuid().safeParse(id).success) return error(404,"Document unavailable.");
   const document = await database().documents.findUnique({where:{id}});
   if (!document || !await visibleCase(staff.id,document.application_id)) return error(404,"Document unavailable.");
+  if ((document.type === "BUREAU" || document.declared_type === "BUREAU") &&
+      !await bureauDocumentAllowed(staff.id, document.application_id, id)) return error(404, "Document unavailable.");
   if (document.status !== "READY") return error(422,"Document remains in quarantine or needs manual review.");
   try {
     const bytes = await readFile(objectPath(document.object_key));

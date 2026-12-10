@@ -1,3 +1,4 @@
+import { mockBureauEnabled } from "../bureau/service";
 import { authHash,validToken } from "../borrower/crypto";
 import { randomUUID, createHash } from "node:crypto";
 import { z } from "zod";
@@ -6,7 +7,7 @@ import { storePdf } from "../../adapters/private-storage";
 import { WorkflowError } from "../../workflows/transition";
 
 export async function uploadPdf(actorId: string|null, applicationId: string, file: File, key: string, replacesId?: string, borrowerToken?:string,declaredType?:string) {
-  if(declaredType&&!["FINANCIALS","BANK","GST"].includes(declaredType))throw new WorkflowError(400,"Choose a supported document type.");
+  if(declaredType&&!["FINANCIALS","BANK","GST","BUREAU"].includes(declaredType))throw new WorkflowError(400,"Choose a supported document type.");
   if (!z.uuid().safeParse(applicationId).success) throw new WorkflowError(404, "Case unavailable");
   if (!key || key.length > 200) throw new WorkflowError(400, "Idempotency-Key required");
   if (replacesId && !z.uuid().safeParse(replacesId).success) throw new WorkflowError(400, "Invalid replacement");
@@ -22,6 +23,10 @@ export async function uploadPdf(actorId: string|null, applicationId: string, fil
       SELECT * FROM applications WHERE id=${applicationId}::uuid FOR UPDATE`;
     const app = apps[0];
     if(!app)throw new WorkflowError(404,"Case unavailable.");
+    if (declaredType === "BUREAU" && (!mockBureauEnabled() || actor?.role !== "ANALYST" ||
+        app.analyst_id !== actor.id || app.tenant_id !== actor.tenantId || replacesId)) {
+      throw new WorkflowError(404, "Synthetic bureau upload unavailable.");
+    }
     if(actor) {
       if(app.tenant_id!==actor.tenantId||(actor.role!=="ADMIN"&&(actor.role!=="ANALYST"||app.analyst_id!==actor.id)))throw new WorkflowError(404,"Case unavailable.");
     }else{
@@ -51,7 +56,7 @@ export async function uploadPdf(actorId: string|null, applicationId: string, fil
     await storePdf(objectKey, bytes);
     await tx.documents.create({ data: { id, application_id: applicationId, sha256, object_key: objectKey,
       mime: "application/pdf", size: file.size, declared_type:declaredType, replaces_id: replacesId, version: (replacement?.version ?? 0) + 1 } });
-    await tx.applications.update({ where: { id: applicationId }, data: { version: { increment: 1 }, current_analysis_id: null, updated_at: new Date() } });
+    await tx.applications.update({ where: { id: applicationId }, data: { version: { increment: 1 }, ...(declaredType==="BUREAU" ? {} : {current_analysis_id: null}), updated_at: new Date() } });
     await tx.workflow_events.create({ data: { id: eventId, application_id: applicationId, actor_id: actorId,
       type: "document.uploaded", correlation_id: randomUUID(), idempotency_key: eventKey,
       payload: { schemaVersion: 1, documentId: id, sha256, replacesId: replacesId ?? null,declaredType:declaredType??null } } });

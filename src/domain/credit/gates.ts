@@ -19,7 +19,7 @@ export async function reviewDocument(actorId:string,documentId:string,expectedVe
     if(!actor||actor.role!=="ANALYST"||app.analyst_id!==actor.id||app.tenant_id!==actor.tenant_id) throw new WorkflowError(404,"Document unavailable.");
     if(app.version!==expectedVersion) throw new WorkflowError(409,"Case changed. Refresh before review.");
     if(!["DRAFT","ONBOARDING","COLLECTING","ASSESSING","CREDIT_REVIEW"].includes(app.state)||
-       document.status!=="READY"||document.extraction_status!=="PARSED"||document.type==="COMPOSITE") throw new WorkflowError(422,"Parsed current document required.");
+       document.status!=="READY"||document.extraction_status!=="PARSED"||["COMPOSITE","BUREAU"].includes(document.type)) throw new WorkflowError(422,"Parsed current document required.");
     if((await db.query("SELECT id FROM documents WHERE replaces_id IN ($1,$2)",[documentId,document.parent_id])).rowCount) throw new WorkflowError(422,"Document replaced.");
     const reviewed=await db.query("INSERT INTO document_reviews(id,document_id,source_hash,actor_id) VALUES($1,$2,$3,$4) ON CONFLICT DO NOTHING RETURNING id",[randomUUID(),documentId,document.sha256,actorId]);
     if(reviewed.rowCount) {

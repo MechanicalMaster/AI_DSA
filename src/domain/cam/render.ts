@@ -1,3 +1,5 @@
+import type { BureauPolicySnapshot } from "../bureau/policy";
+import { rupees } from "../bureau/report";
 import { chromium } from "playwright";
 import type { CamContext } from "./context";
 import { Narrative } from "./schema";
@@ -12,6 +14,7 @@ const escape = (v: unknown) =>
 const table = (heads: string[], rows: unknown[][]) =>
   `<table><thead><tr>${heads.map((h) => `<th>${escape(h)}</th>`).join("")}</tr></thead><tbody>${rows.map((r) => `<tr>${r.map((c) => `<td>${escape(c)}</td>`).join("")}</tr>`).join("")}</tbody></table>`;
 export type RenderableCam = Omit<CamContext,"policy"> & {
+  bureau?: BureauPolicySnapshot;
   policy:{lender:string;version:number;terms:{annual_rate_pct:number|string;tenor_days:number;
     processing_fee_pct?:string;fixed_fee_inr?:string;repayment?:string;collateral?:string};
     result:{results:{id:string;field:string;op:string;threshold:unknown;observed:unknown;result:string}[]}};
@@ -74,6 +77,21 @@ export function camHtml(
       .filter((r) => r.basis_hash === c.assessment?.basisHash)
       .map((r) => [r.reason+(r.resolution_method==='COMMENT'?' (analyst comment; variance acknowledged, not numerically reconciled)':''), r.adjustment_inr??'Not applicable', r.residual_inr??'Not reconciled', r.evidence_id]),
   )}
+  ${c.bureau ? `<section><h2>Synthetic bureau observations</h2>
+    <p>Fictional reports reviewed for this application. Results are limited to the listed subjects and as-of dates. Findings require independent review.</p>
+    ${c.bureau.reports.map(report => `<h3>${report.type === "CONSUMER" ? "Consumer" : "Commercial"} report</h3>${table(
+      ["Subject", "As of", report.type === "CONSUMER" ? "Score" : "Rank (lower is better)", "Scale", "Source evidence"],
+      [[report.subject, report.asOf, report.value, report.scale.join("–"), report.source]],
+    )}`).join("")}
+    ${table(["Reconciled exposure", "INR"], [
+      ["Business outstanding", rupees(c.bureau.exposure.businessOutstanding)],
+      ["Personal outstanding", rupees(c.bureau.exposure.personalOutstanding)],
+      ["Guarantee limits", rupees(c.bureau.exposure.guaranteedLimit)],
+      ["Unique outstanding after review", rupees(c.bureau.exposure.uniqueOutstanding)],
+      ["Overdue after review", rupees(c.bureau.exposure.overdue)],
+    ])}
+    ${c.bureau.findings.map(finding => `<p>${escape(finding.text)} <span class="ref">Evidence ${escape(finding.evidenceIds.join(", "))}</span></p>`).join("")}
+    </section>` : ""}
   <h2>Historical cash</h2>${table(
     ["Month", "Opening", "Credits", "Debits", "Closing", "Net"],
     c.metrics.history.map((r) => [

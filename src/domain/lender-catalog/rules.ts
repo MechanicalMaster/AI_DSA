@@ -1,3 +1,4 @@
+import { bureauFields } from "../bureau/fields";
 import { z } from "zod";
 
 export const fields = {
@@ -7,6 +8,7 @@ export const fields = {
   debt_equity: { label:"Debt to equity", unit:"RATIO", kind:"number" },
   bureau_score: { label:"Bureau score", unit:"POINTS", kind:"number" },
   category: { label:"Business category", unit:"TEXT", kind:"text" },
+  ...bureauFields,
 } as const;
 
 const decimal = z.string().regex(/^\d{1,16}(\.\d{1,6})?$/);
@@ -26,7 +28,10 @@ export const rule = z.object({
   const compatible = numeric || !["gte","lte","between"].includes(row.op);
   const validNumbers = !numeric || row.values.every(value => decimal.safeParse(value).success);
   const ordered = row.op!=="between" || !numeric || !validCount || !validNumbers || compareDecimals(row.values[0],row.values[1])<=0;
-  if (!validCount || !compatible || !validNumbers || !ordered)
+  const typedRank = row.field !== "commercial_rank" ||
+    !["gte"].includes(row.op) && row.values.every(value => /^(?:[1-9]|10)$/.test(value));
+  const typedScore = row.field !== "consumer_score" || row.values.every(value => /^(?:[3-8][0-9]{2}|900)$/.test(value));
+  if (!validCount || !compatible || !validNumbers || !ordered || !typedRank || !typedScore)
     ctx.addIssue({code:"custom",path:["values"],message:"Rule operator and thresholds must match the selected field."});
 });
 

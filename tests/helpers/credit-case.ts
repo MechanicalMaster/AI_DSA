@@ -14,11 +14,11 @@ import { claimFinancialJob,processFinancialJob,saveAssumptions } from "../../src
 import { fixtureOutput } from "./pdf-output";
 import { Narrative,sectionNames } from "../../src/domain/cam/schema";
 export const replayNarrative=():Narrative=>({sections:sectionNames.map(key=>({key,claims:[{kind:"INFERENCE",text:"Synthetic case requires independent review of repayment timing and evidence before a lender decision.",evidenceIds:[]}]}))});
-export async function readyCreditCase(page:Page) {
+export async function readyCreditCase(page:Page, existingCaseId?:string) {
  const db=database(),queue=await jobConnection();
  const admin=await db.user.findUniqueOrThrow({where:{authSubject:"demo-admin"}}),analyst=await db.user.findUniqueOrThrow({where:{authSubject:"demo-analyst"}});
- const id=await createCase(admin.id,{requestId:randomUUID(),name:"Shree Electricals"});
- await confirmProfileGstin(admin.id,id,{expectedVersion:1,requestId:randomUUID(),gstin:"27ZZZPS0001D1Z5",source:"Synthetic borrower registration confirmed independently for test."});
+ const id=existingCaseId??await createCase(admin.id,{requestId:randomUUID(),name:"Shree Electricals"});
+ if(!existingCaseId) await confirmProfileGstin(admin.id,id,{expectedVersion:1,requestId:randomUUID(),gstin:"27ZZZPS0001D1Z5",source:"Synthetic borrower registration confirmed independently for test."});
  const state=()=>db.applications.findUniqueOrThrow({where:{id}});
  const drain=async()=>{for(let job=await claimFinancialJob(queue);job;job=await claimFinancialJob(queue))await processFinancialJob(job);};
  try {

@@ -1,3 +1,5 @@
+import { BureauPanel } from "../../components/bureau-panel";
+import { borrowerBureau, mockBureauEnabled } from "../../domain/bureau/service";
 import { StatusBadge } from "../../components/case-workspace";
 import { BadgeCheck } from "lucide-react";
 import { readBorrowerProfile } from "../../domain/borrower-profile/service";
@@ -17,6 +19,7 @@ export default async function Borrower() {
   const session = await borrowerSession(token);
   const data =
     session && token ? await readBorrowerProfile(token, session.applicationId) : null;
+  const bureau = session && token && mockBureauEnabled() ? await borrowerBureau(token, session.applicationId) : null;
   const features = release02Features();
   return (
     <main className="borrower-workspace">
@@ -47,6 +50,10 @@ export default async function Borrower() {
           </p>
           {data && <Journey id={session.applicationId} data={data} guidedFunding={features.DIY_CONVERSATION} guidedVoice={features.DIY_VOICE} />}
           {features.FIELD_COPILOT && <AppointmentPanel id={session.applicationId} />}
+          {bureau && <section className="journey-panel">
+            <h2>Bureau permissions</h2>
+            <BureauPanel applicationId={session.applicationId} initial={bureau}/>
+          </section>}
           <BorrowerSignout />
         </>
       ) : (

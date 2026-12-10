@@ -55,7 +55,7 @@ export async function CatalogPreview({actorId,id,analyst,days,reviewError}:{acto
       {ranking.unranked.find(row=>row.id===match.id)?.reason&&<p>{ranking.unranked.find(row=>row.id===match.id)?.reason}</p>}
       <LenderMatrix label={match.lender+" preliminary rules"}>
         <thead><tr><th scope="col">Rule</th><th scope="col">Criteria</th><th scope="col">Observed</th><th scope="col">Result</th><th scope="col">Source</th></tr></thead>
-        <tbody>{match.rules.map(({rule,observed,outcome,sources})=><tr key={rule.id}>
+        <tbody>{match.rules.map(({rule,observed,outcome,sources,bureauSources})=><tr key={rule.id}>
           <th scope="row">{rule.id} · {fields[rule.field].label}</th>
           <td>{rule.op} {rule.values.join(", ")} · {rule.type}</td>
           <td>{observed??"Unknown"}</td>
@@ -64,14 +64,16 @@ export async function CatalogPreview({actorId,id,analyst,days,reviewError}:{acto
             {sources.map(source=><p key={source.factId}><a href={`/documents/${source.documentId}/pages/${source.page}`}>
               {source.key} · {source.period} · page {source.page}
             </a></p>)}
-          </EvidenceDrawer>:"Reviewed source required"}</td>
+          </EvidenceDrawer>:bureauSources?.length ? bureauSources.map((source,index)=>
+            <p key={source}><a href={`/applications/${id}/bureau/evidence/${source}`}>Bureau evidence {index+1}</a></p>)
+            :"Reviewed source required"}</td>
         </tr>)}</tbody>
       </LenderMatrix>
-      {match.rules.filter(row=>row.outcome==="DEVIATION").map(({rule,observed,sources,decision})=><section key={rule.id}>
+      {match.rules.filter(row=>row.outcome==="DEVIATION").map(({rule,observed,sources,bureauSources,decision})=><section key={rule.id}>
         <h4>Deviation review · {rule.id}</h4>
         <p>Reviewed {fields[rule.field].label.toLowerCase()} is {observed}. The policy requires {rule.op} {rule.values.join(", ")}.</p>
         {decision ? <p>{decision.disposition==="REJECT"?"Exception request rejected":"Exception request recorded for review"} · {decision.reason}</p>
-        : analyst && sources.length>0 && <form action={saveDeviation.bind(null,id)}>
+        : analyst && (sources.length>0 || Boolean(bureauSources?.length)) && <form action={saveDeviation.bind(null,id)}>
           <input type="hidden" name="requestId" value={crypto.randomUUID()} />
           <input type="hidden" name="publication" value={match.id} />
           <input type="hidden" name="basis" value={match.basis} />
@@ -79,6 +81,7 @@ export async function CatalogPreview({actorId,id,analyst,days,reviewError}:{acto
           <input type="hidden" name="ruleId" value={rule.id} />
           <label>Reviewed evidence<select name="evidence" required>
             {sources.map(source=><option key={source.evidenceId} value={source.evidenceId}>{source.key} · {source.period} · page {source.page}</option>)}
+            {bureauSources?.map((source,index)=><option key={source} value={source}>Bureau evidence {index+1}</option>)}
           </select></label>
           <label>Evidence-backed rationale<textarea name="reason" required minLength={20} maxLength={1500} /></label>
           <button name="disposition" value="ACCEPT_EXCEPTION_REQUEST">Record exception request</button>

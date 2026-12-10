@@ -7,3 +7,4 @@
 - [T03 application concierge](T03-CONCIERGE.md)
 
 SOURCE.sha256 identifies the supplied ZIP. The bundled synthetic fixture and verifier are test-only.
+- [T04–T09 bureau, lender decisions and analyst copilot](T04-BUREAU.md)

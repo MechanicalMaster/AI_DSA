@@ -5,6 +5,7 @@ const sensitiveHeaders = [
   { key: "Content-Security-Policy", value: "frame-ancestors 'none'" },
 ];
 export default {
+  ...(process.env.CREDITOS_ISOLATED_BUILD === "true" ? { distDir: ".private/replay-build" } : {}),
   turbopack: { rules: { "*.css": { loaders: ["@tailwindcss/turbopack"] } } },
   async headers() {
     return [

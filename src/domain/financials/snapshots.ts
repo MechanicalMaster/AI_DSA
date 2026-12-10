@@ -26,7 +26,7 @@ export async function financialInput(db: pg.Client, applicationId: string) {
     sourceHash:row.sourceHash,sourceMode:row.sourceMode ?? "unknown",documentVersion:row.documentVersion,
   }));
   const assumption = (await db.query("SELECT id,values_json FROM financial_assumptions WHERE application_id=$1 ORDER BY revision DESC LIMIT 1",[applicationId])).rows[0];
-  const documents = (await db.query("SELECT id,sha256,version,status,extraction_status,replaces_id FROM documents WHERE application_id=$1 ORDER BY id",[applicationId])).rows;
+  const documents = (await db.query("SELECT id,sha256,version,status,extraction_status,replaces_id FROM documents WHERE application_id=$1 AND type<>'BUREAU' AND declared_type IS DISTINCT FROM 'BUREAU' ORDER BY id",[applicationId])).rows;
   const resolutions=(await db.query("SELECT id,basis_hash,evidence_id,source_hash FROM query_resolutions WHERE application_id=$1 ORDER BY id",[applicationId])).rows;
   const documentReviews=(await db.query("SELECT r.id,r.document_id,r.source_hash FROM document_reviews r JOIN documents d ON d.id=r.document_id WHERE d.application_id=$1 ORDER BY r.id",[applicationId])).rows;
   const gstIdentity=(await db.query(`SELECT id,value_json FROM facts WHERE application_id=$1 AND key='gstin' AND period='CURRENT'

@@ -1,3 +1,5 @@
+import { createBureauPolicyDraft } from "../../domain/bureau/lender-drafts";
+import { mockBureauEnabled } from "../../domain/bureau/service";
 import { cookies } from "next/headers";
 import { notFound,redirect } from "next/navigation";
 import { ZodError } from "zod";
@@ -17,6 +19,8 @@ async function submit(form:FormData) {
   try {
     if (form.get("action")==="PUBLISH") {
       await publishLenderDraft(actor.id,{versionId:form.get("id"),review:form.get("review"),confirmed:form.get("confirmed")==="on"});
+    } else if (form.get("action")==="BUREAU_DRAFT") {
+      await createBureauPolicyDraft(actor.id,form.get("lender"),Number(form.get("expectedRevision")));
     } else {
       const rules = form.getAll("ruleRow").map(row => ({
         id:form.get(`id-${row}`),field:form.get(`field-${row}`),op:form.get(`op-${row}`),
@@ -76,6 +80,11 @@ export default async function Lenders({searchParams}:{searchParams:Promise<{erro
           <label>Publication review note<textarea name="review" required minLength={10} maxLength={1000}/></label>
           <label className="check-label"><input name="confirmed" type="checkbox" required/>I reviewed this draft and want to publish it.</label>
           <Button name="action" value="PUBLISH">Publish revision {latest.revision}</Button>
+        </form>}
+        {mockBureauEnabled() && (!latest || latest.published) && <form action={submit}>
+          <input type="hidden" name="lender" value={lender}/>
+          <input type="hidden" name="expectedRevision" value={latest?.revision ?? 0}/>
+          <Button name="action" value="BUREAU_DRAFT" variant="outline">Create synthetic bureau policy draft</Button>
         </form>}
         <details>
           <summary>New draft for {lender}</summary>

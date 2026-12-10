@@ -1,3 +1,4 @@
+import { mockBureauEnabled } from "../../../domain/bureau/service";
 import type { handoffBriefIn } from "../../../domain/intelligence/readiness";
 import { ApplicationReadiness } from "../../../components/application-readiness";
 import { caseReadinessIn, lenderReadinessIn } from "../../../domain/intelligence/readiness";
@@ -175,6 +176,8 @@ export default async function CaseDetail({
         admin={staff.role === "ADMIN"}
       />
       <ApplicationProgress state={app.state} />
+      {release02Features().INTELLIGENCE_02A && app.analyst_id===staff.id && <p><a href={`/applications/${app.id}/copilot`}>Open analyst copilot</a></p>}
+      {mockBureauEnabled() && app.analyst_id===staff.id && <p><a href={`/applications/${app.id}/bureau`}>Open synthetic bureau</a></p>}
       {readiness && <Card>
         <CardHeader><CardTitle>Application readiness</CardTitle></CardHeader>
         <CardContent>

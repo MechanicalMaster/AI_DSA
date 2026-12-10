@@ -1,3 +1,5 @@
+import { ingestBureauPdfIn } from "../domain/bureau/intake";
+import { bureauPdfHeader } from "../domain/bureau/pdf";
 import { compositeRanges, rangeReplayHash, storeCompositeIn } from "../domain/documents/composite";
 import { release02Features } from "../domain/release02/features";
 import {demoIdentityIn,identityWarning} from "../domain/applications/identity-warning";
@@ -50,6 +52,34 @@ export async function processExtractionJob(job: {id:string;lease_token:string;pa
     const bytes = await readFile(objectPath(doc.object_key));
     if (createHash("sha256").update(bytes).digest("hex") !== doc.sha256) throw new Error("Integrity mismatch");
     const sourcePages = await pdfPages(bytes);
+    if (doc.declared_type === "BUREAU" || sourcePages.some(page => page.includes(bureauPdfHeader))) {
+      await db.query("BEGIN");
+      await db.query("SELECT id FROM applications WHERE id=$1 FOR UPDATE", [doc.application_id]);
+      const owned = (await db.query(`SELECT id FROM jobs WHERE id=$1 AND lease_token=$2
+        AND status='RUNNING' AND lease_until>now() FOR UPDATE`, [job.id, job.lease_token])).rowCount;
+      const current = (await db.query(`SELECT * FROM documents d WHERE d.id=$1 AND NOT EXISTS
+        (SELECT 1 FROM documents n WHERE n.replaces_id=d.id) FOR UPDATE`, [doc.id])).rows[0];
+      if (!owned || !current || current.extraction_status!=="PENDING" || current.sha256!==doc.sha256) {
+        await db.query("ROLLBACK");
+        return;
+      }
+      let parsed = false;
+      if (doc.declared_type === "BUREAU") {
+        await db.query("SAVEPOINT bureau_import");
+        try {
+          parsed = await ingestBureauPdfIn(db, doc, sourcePages);
+        } catch {
+          await db.query("ROLLBACK TO SAVEPOINT bureau_import");
+        }
+      }
+      const issue = parsed ? null : "Synthetic bureau PDF needs team review. Check the subject, consent and report content.";
+      await db.query("UPDATE documents SET type='BUREAU',extraction_status=$2,issue=$3,updated_at=now() WHERE id=$1",
+        [doc.id, parsed ? "PARSED" : "MANUAL_REVIEW", issue]);
+      await db.query("UPDATE jobs SET status=$2,lease_token=NULL,lease_until=NULL,last_error=$3,updated_at=now() WHERE id=$1",
+        [job.id, parsed ? "SUCCEEDED" : "MANUAL_REVIEW", issue]);
+      await db.query("COMMIT");
+      return;
+    }
     const offset = doc.parent_id ? doc.first_page - 1 : 0;
     const pages = doc.parent_id ? sourcePages.slice(offset, doc.last_page) : sourcePages;
     const rangeHash = doc.parent_id ? rangeReplayHash(doc.sha256, doc.first_page, doc.last_page) : doc.sha256;

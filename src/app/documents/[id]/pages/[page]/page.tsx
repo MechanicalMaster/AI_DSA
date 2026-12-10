@@ -1,3 +1,4 @@
+import { bureauDocumentAllowed } from "../../../../../domain/bureau/intake";
 import { cookies } from "next/headers";
 import { notFound, redirect } from "next/navigation";
 import { z } from "zod";
@@ -21,6 +22,8 @@ export default async function Source({
     !(await visibleCase(staff.id, doc.application_id))
   )
     notFound();
+  if ((doc.type === "BUREAU" || doc.declared_type === "BUREAU") &&
+      !await bureauDocumentAllowed(staff.id, doc.application_id, id)) notFound();
   const source = await database().document_pages.findUnique({
     where: { document_id_page: { document_id: id, page: Number(page) } },
   });

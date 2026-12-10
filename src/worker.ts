@@ -1,3 +1,6 @@
+import { checkExpiredBureauPackages } from "./domain/bureau/invalidation";
+import { mockBureauEnabled } from "./domain/bureau/service";
+import { claimMockBureau, processMockBureau } from "./domain/bureau/jobs";
 import { claimLenderSend, processLenderSend } from "./domain/lender-packages/jobs";
 import { pollMeetingControllers,stopMeetingControllers } from "./domain/meetings/controller";
 import {
@@ -43,6 +46,7 @@ const voiceTick = () => {
 };
 const voiceTimer = setInterval(voiceTick, 500);
 let stopping = false;
+let nextBureauExpiry = 0;
 process.on("SIGTERM", () => {
   stopping = true;
 });
@@ -57,6 +61,10 @@ const deploymentHeartbeat = setInterval(heartbeat, 5000);
 try {
   do {
     if (process.argv.includes("--once")) { await pollVoiceControllers(); await pollMeetingControllers(); }
+    if (mockBureauEnabled() && Date.now() >= nextBureauExpiry) {
+      await checkExpiredBureauPackages();
+      nextBureauExpiry = Date.now() + 30_000;
+    }
     const job = await claimDocumentJob(db);
     if (job) await processDocumentJob(job);
     if (!job) {
@@ -77,6 +85,10 @@ try {
               else {
                 const authMail = await claimAuthMailJob(db);
                 if (authMail) await processAuthMailJob(authMail);
+                else {
+                  const bureau = await claimMockBureau(db);
+                  if (bureau) await processMockBureau(bureau);
+                }
               }
             }
           }

@@ -27,7 +27,7 @@ export async function reviewDeviation(actorId:string,id:string,raw:unknown) {
     const match = matches.find(entry=>entry.id===input.publication);
     if (!match || match.basis!==input.basis || match.version!==input.expectedVersion) throw new WorkflowError(409,"The lender evaluation changed. Refresh first.");
     const result = match.rules.find(entry=>entry.rule.id===input.ruleId);
-    if (result?.outcome!=="DEVIATION" || result.rule.type!=="deviable" || !result.sources.some(source=>source.evidenceId===input.evidence))
+    if (result?.outcome!=="DEVIATION" || result.rule.type!=="deviable" || !result.sources.some(source=>source.evidenceId===input.evidence) && !result.bureauSources?.includes(input.evidence))
       throw new WorkflowError(422,"Select an evidenced deviation from the current evaluation.");
     if (result.decision) throw new WorkflowError(409,"This deviation has already been reviewed.");
     await event(db,id,actorId,"lender.deviation_reviewed",key,{

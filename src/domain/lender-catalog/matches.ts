@@ -1,3 +1,5 @@
+import { isBureauField } from "../bureau/fields";
+import { bureauPolicyIn } from "../bureau/policy";
 import { Prisma } from "../../generated/prisma/client";
 import type pg from "pg";
 import { digest } from "../cam/context";
@@ -54,7 +56,7 @@ export async function catalogMatches(actorId:string,id:string) {
 }
 
 export async function catalogMatchesIn(db:pg.Client,actorId:string,id:string) {
-    const { app } = await staffCase(db,actorId,id);
+    const { app, actor } = await staffCase(db,actorId,id);
     const drafts = await publishedCatalogDraftsIn(db,app.tenant_id);
     if (!drafts.length) return [];
     const {input,hash} = await financialInput(db,id);
@@ -67,26 +69,32 @@ export async function catalogMatchesIn(db:pg.Client,actorId:string,id:string) {
     [id,hash,calculationVersion,app.current_analysis_id])).rows[0];
     const decisions = (await db.query(`SELECT payload FROM workflow_events
       WHERE application_id=$1 AND type='lender.deviation_reviewed' ORDER BY occurred_at DESC,id DESC`,[id])).rows;
+    const needsBureau = (draft: typeof drafts[number]["draft"]) =>
+      draft.documents.includes("BUREAU") || draft.rules.some(rule => isBureauField(rule.field));
+    const bureau = actor.role==="ANALYST" && drafts.some(({ draft }) => needsBureau(draft)) ? await bureauPolicyIn(db, id) : null;
     return drafts.map(({row,draft})=>{
+      const bureauSnapshot = needsBureau(draft) ? bureau : null;
       const rules = draft.rules.map(rule=>{
-        const fact = rule.field==="bureau_score" ? null : source[rule.field];
-        const observed = fact?.sources.length ? fact.value : null;
-        return {rule,observed,sources:fact?.sources??[],outcome:matchRule(rule,observed)};
+        const bureauFact = isBureauField(rule.field) ? bureauSnapshot?.fields[rule.field] : null;
+        const fact = rule.field==="bureau_score" || isBureauField(rule.field) ? null : source[rule.field];
+        const observed = bureauFact?.sources.length ? bureauFact.value : fact?.sources.length ? fact.value : null;
+        return {rule,observed,sources:fact?.sources??[],...(isBureauField(rule.field) ? { bureauSources:bureauFact?.sources??[] } : {}),
+          outcome:matchRule(rule,observed)};
       });
-      const documents = draft.documents.map(type=>({type,sources:accepted.filter(document=>document.type===type).map(d=>d.id as string)}));
+      const documents = draft.documents.map(type=>({type,sources:type==="BUREAU" ? bureauSnapshot?.documentIds ?? [] : accepted.filter(document=>document.type===type).map(d=>d.id)}));
       const status = rules.some(x=>x.rule.type==="mandatory"&&x.outcome==="FAIL") ? "Mandatory rule failed"
         : rules.some(x=>x.rule.type!=="preference"&&x.outcome==="UNKNOWN")||documents.some(d=>!d.sources.length) ? "Evidence incomplete"
         : !review.current||review.unresolved||["HOLD","REJECTED"].includes(app.state) ? "Review required"
         : rules.some(x=>x.outcome==="DEVIATION") ? "Exception review required"
         : "Rules satisfied for review";
-      const basis = digest({version:row.version_id,analysis:review.current,input:hash,rules,documents});
+      const basis = digest({version:row.version_id,analysis:review.current,input:hash,rules,documents,...(needsBureau(draft) ? { bureau:bureauSnapshot } : {})});
       const reviewedRules = rules.map(result=>({
         ...result,
         decision:decisions.find(({payload})=>payload.basis===basis&&payload.ruleId===result.rule.id)?.payload??null,
       }));
       return {id:row.version_id as string,productId:row.id as string,lender:row.lender_name as string,
         product:row.product_name as string,revision:row.revision as number,status,rules:reviewedRules,documents,basis,
-        terms:draft, analysisId:review.current as string|null, amount:source.requested_amount_inr.value,
+        terms:draft,bureau:bureauSnapshot, analysisId:review.current as string|null, amount:source.requested_amount_inr.value,
         purpose:input.assumptions?.inventoryPurposeVerified ? "inventory" : null, version:app.version as number};
     });
 }

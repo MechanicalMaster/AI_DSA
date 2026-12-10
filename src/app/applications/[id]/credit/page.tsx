@@ -40,7 +40,7 @@ export default async function Credit({
     const documents = (
       await db.query(
         `SELECT d.*,EXISTS(SELECT 1 FROM document_reviews r WHERE r.document_id=d.id AND r.source_hash=d.sha256) AS reviewed
-      FROM documents d WHERE d.application_id=$1 AND d.status='READY' AND d.extraction_status='PARSED' AND d.type<>'COMPOSITE'
+      FROM documents d WHERE d.application_id=$1 AND d.status='READY' AND d.extraction_status='PARSED' AND d.type NOT IN ('COMPOSITE','BUREAU')
       AND NOT EXISTS(SELECT 1 FROM documents newer WHERE newer.replaces_id IN (d.id,d.parent_id))`,
         [app.id],
       )

@@ -2109,3 +2109,22 @@
   .skip-link { left: 64px; }
   .meeting-workspace section[id], .borrower-360 section[id] { scroll-margin-top: 16px; }
 }
+
+.bureau-workspace .workspace-panel,
+.bureau-workspace .workspace-panel form,
+.bureau-workspace .journey-file,
+.bureau-workspace .workspace-panel label {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.bureau-workspace .workspace-panel > form {
+  grid-template-columns: minmax(0, 1fr);
+}
+.bureau-workspace input[type="file"],
+.bureau-workspace select,
+.bureau-workspace textarea,
+.bureau-workspace button {
+  min-width: 0;
+  max-width: 100%;
+  white-space: normal;
+}

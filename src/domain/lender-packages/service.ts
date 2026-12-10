@@ -1,3 +1,4 @@
+import { bureauPolicyIn, type BureauPolicySnapshot } from "../bureau/policy";
 import type pg from "pg";
 import { createHash, randomUUID } from "node:crypto";
 import { readFile } from "node:fs/promises";
@@ -77,7 +78,9 @@ export async function approveLenderCredit(actorId:string,id:string,raw:unknown) 
     await db.query(`INSERT INTO lender_packages(id,application_id,tenant_id,product_id,publication_id,analysis_id,actor_id,basis,recipient,repayment_review,mode)
       VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11)`,
     [packageId,id,app.tenant_id,match.productId,match.id,match.analysisId,actorId,match.basis,recipient,input.repaymentReview,mode()]);
-    await event(db,id,actorId,"lender.credit_approved",`lender-credit/${id}/${input.requestId}`,{schemaVersion:1,packageId,basis:match.basis,publication:match.id,analysisId:match.analysisId,rules:match.rules,documents:match.documents});
+    await event(db,id,actorId,"lender.credit_approved",`lender-credit/${id}/${input.requestId}`,{schemaVersion:1,packageId,basis:match.basis,publication:match.id,analysisId:match.analysisId,rules:match.rules,documents:match.documents,
+      ...(match.bureau?.reports.length ? { bureauBinding: match.bureau.reports.map(row=>({ id:row.id,consentId:row.consentId })),
+        bureauValidUntil: match.bureau.reports.map(row=>row.validUntil).sort()[0] } : {})});
     return {id:packageId};
   });
 }
@@ -101,6 +104,7 @@ export async function generateLenderCam(actorId:string,id:string,packageId:strin
     const context:RenderableCam={schemaVersion:1,applicationId:id,borrower:app.display_name,
       analysisId:analysis.id,evaluationId:match.id,bindingHash:match.basis,input,metrics:analysis.metrics_json,forecast:analysis.forecast_json,
       ...await caseCamEvidence(db,id,analysis.id),
+      ...(match.bureau?.reports.length ? { bureau: match.bureau } : {}),
       policy:{lender:match.lender,version:match.revision,terms:{annual_rate_pct:match.terms.annualRate,tenor_days:match.terms.tenorDays,
         processing_fee_pct:match.terms.processingFee,fixed_fee_inr:match.terms.fixedFee,
         collateral:match.terms.collateral,repayment:match.terms.repayment},
@@ -137,8 +141,15 @@ function manifest(row:{id:string;recipient:string;publication_id:string;basis:st
   return digest({packageId:row.id,recipient:row.recipient,publication:row.publication_id,basis:row.basis,sha256:row.sha256});
 }
 
+function requireBureauDisclosure(snapshot: BureauPolicySnapshot | null) {
+  if (snapshot?.reports.some(row => !row.shareAllowed)) {
+    throw new WorkflowError(422,"Record purpose-specific permission for every bureau summary in the lender CAM.");
+  }
+}
+
 export async function dispatchPrerequisites(db:pg.Client,actorId:string,id:string,packageId:string) {
-  const {packageRow:row}=await verifyPackage(db,actorId,id,packageId);
+  const {packageRow:row,match}=await verifyPackage(db,actorId,id,packageId);
+  requireBureauDisclosure(match.bureau);
   if(!["CAM_APPROVED","QUEUED"].includes(row.status)) throw new WorkflowError(409,"Current CAM approval required.");
   if(row.lender_name==="Fictional Bank A"&&(await db.query(`SELECT 1 FROM submissions
     WHERE application_id=$1 AND status NOT IN ('FAILED','CANCELLED') LIMIT 1`,[id])).rowCount)
@@ -158,7 +169,7 @@ export async function dispatchPrerequisites(db:pg.Client,actorId:string,id:strin
 export async function changeLenderPackage(actorId:string,id:string,raw:unknown) {
   const input=command.parse(raw);
   return transaction(async db=>{
-    const {packageRow:row}=await verifyPackage(db,actorId,id,input.packageId);
+    const {packageRow:row,match}=await verifyPackage(db,actorId,id,input.packageId);
     const requestKey=`lender-package/${row.id}/${input.requestId}`;
     const prior=(await db.query("SELECT payload,actor_id FROM workflow_events WHERE idempotency_key=$1",[requestKey])).rows[0];
     if(prior) {
@@ -167,6 +178,7 @@ export async function changeLenderPackage(actorId:string,id:string,raw:unknown) 
     }
     if(row.sha256!==input.sha256) throw new WorkflowError(409,"CAM revision changed.");
     const details={schemaVersion:1,packageId:row.id,manifest:manifest(row),commandHash:digest(input)};
+    if (input.action!=="CONSENT" || input.granted) requireBureauDisclosure(match.bureau);
     if(input.action==="CONSENT"){
       if(!["CAM_DRAFT","CAM_APPROVED","QUEUED"].includes(row.status)) throw new WorkflowError(409,"Current CAM draft required.");
       if(row.status==="QUEUED"&&input.granted) throw new WorkflowError(409,"The package is queued for delivery.");
@@ -209,6 +221,15 @@ export async function readLenderCam(actorId:string,id:string,packageId:string) {
   return transaction(async db=>{
     await staffCase(db,actorId,id);
     const row=await readPackage(db,id,packageId);
+    const approved=(await db.query(`SELECT payload FROM workflow_events
+      WHERE application_id=$1 AND type='lender.credit_approved' AND payload->>'packageId'=$2`, [id,packageId])).rows[0];
+    const binding = approved?.payload.bureauBinding as { id:string; consentId:string }[] | undefined;
+    if (binding) {
+      await staffCase(db,actorId,id,true);
+      const current = await bureauPolicyIn(db,id);
+      if (binding.some(source=>!current?.reports.some(report=>report.id===source.id && report.consentId===source.consentId)))
+        throw new WorkflowError(409,"Current bureau authorization required to retrieve this CAM.");
+    }
     if(!row.object_key) throw new WorkflowError(404,"CAM unavailable.");
     const pdf=await readFile(objectPath(row.object_key));
     if(hashPdf(pdf)!==row.sha256) throw new WorkflowError(409,"CAM integrity check failed.");

@@ -36,7 +36,7 @@ export async function caseCamEvidence(db:pg.Client,id:string,analysisId:string) 
   const resolutions=(await db.query("SELECT id,reason,resolution_method,evidence_id,adjustment_inr::text,residual_inr::text,basis_hash FROM query_resolutions WHERE application_id=$1 ORDER BY created_at,id",[id])).rows;
   const evidence=(await db.query(`SELECT e.id,e.document_id AS "documentId",(e.locator->>'page')::int AS page,e.quote,e.source_hash AS "sourceHash"
     FROM evidence e JOIN documents d ON d.id=e.document_id AND d.application_id=e.application_id
-    WHERE e.application_id=$1 AND d.status='READY' AND d.extraction_status='PARSED' AND d.sha256=e.source_hash
+    WHERE e.application_id=$1 AND d.status='READY' AND d.type<>'BUREAU' AND d.declared_type IS DISTINCT FROM 'BUREAU' AND d.extraction_status='PARSED' AND d.sha256=e.source_hash
     AND NOT EXISTS(SELECT 1 FROM documents newer WHERE newer.replaces_id IN (d.id,d.parent_id)) ORDER BY e.id`,[id])).rows as EvidenceRef[];
   return {assessment,resolutions,evidence};
 }
