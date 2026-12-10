@@ -4,6 +4,7 @@ const flag = z.enum(["true", "false"]).default("false").transform(value => value
 const schema = z.object({
   DIY_CONVERSATION: flag,
   DIY_VOICE: flag,
+  BORROWER_REALTIME_VOICE: flag,
   FIELD_COPILOT: flag,
   LENDER_V2: flag,
   INTELLIGENCE_02A: flag,

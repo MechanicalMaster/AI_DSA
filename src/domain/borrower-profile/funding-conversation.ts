@@ -26,6 +26,10 @@ const base = {
 const sourceFields = { requestedAmount: "requested_amount", limit: "cc_limit", outstanding: "cc_outstanding" } as const;
 const sourcesSchema = z.object({ requested_amount: z.uuid().optional(), cc_limit: z.uuid().optional(), cc_outstanding: z.uuid().optional() }).strict();
 const previewSchema = z.object({ field: z.enum(["requestedAmount", "limit", "outstanding"]), value: z.string().max(30) }).strict();
+const turnSchema = z.object({ ...base, action: z.literal("VOICE_PROPOSALS"),
+  turnId: z.string().regex(/^[A-Za-z0-9_-]{1,100}$/),
+  proposals: z.array(z.object({ field: z.enum(fields), value: z.string().max(40) }).strict()).min(1).max(fields.length),
+}).strict();
 const commandSchema = z.discriminatedUnion("action", [
   z.object({ ...base, action: z.literal("ANSWER"), field: z.enum(fields), value: z.string().max(40), sourceFactId: z.uuid().optional() }).strict(),
   z.object({ ...base, action: z.literal("EDIT"), field: z.enum(fields), value: z.string().max(40), sourceFactId: z.uuid().optional() }).strict(),
@@ -108,12 +112,22 @@ function answer(answers: Answers, field: Field, value: string): Answers {
   }
 }
 
-export async function changeFundingConversation(token: string, id: string, raw: unknown) {
+export function changeFundingConversation(token: string, id: string, raw: unknown) {
+  return applyFundingCommand(token, id, commandSchema.parse(raw));
+}
+
+export function proposeFundingTurn(token: string, id: string, raw: unknown) {
+  if (!release02Features().BORROWER_REALTIME_VOICE) throw new WorkflowError(404, "Realtime voice is unavailable.");
+  return applyFundingCommand(token, id, turnSchema.parse(raw));
+}
+
+async function applyFundingCommand(token: string, id: string,
+  command: z.infer<typeof commandSchema> | z.infer<typeof turnSchema>) {
   requireEnabled();
-  const command = commandSchema.parse(raw);
   return transaction(async db => {
     const { app } = await lockedBorrower(db, token, id);
-    const key = `funding-conversation/${id}/${command.requestId}`;
+    const key = command.action === "VOICE_PROPOSALS" ? `funding-conversation/${id}/voice/${command.turnId}`
+      : `funding-conversation/${id}/${command.requestId}`;
     const previous = (await db.query(
       "SELECT payload FROM workflow_events WHERE application_id=$1 AND idempotency_key=$2", [id, key],
     )).rows[0]?.payload;
@@ -157,6 +171,33 @@ export async function changeFundingConversation(token: string, id: string, raw: 
         throw new WorkflowError(422, "Enter an amount in INR or choose one of the listed answers.");
       }
     }
+    if (command.action === "VOICE_PROPOSALS") {
+      if (new Set(command.proposals.map(proposal => proposal.field)).size !== command.proposals.length)
+        throw new WorkflowError(422, "Resolve conflicting values before proposing an answer.");
+      const savedFunding = profile?.profile.funding;
+      if (!Object.keys(answers).length && savedFunding) {
+        answers = { purpose: purpose.parse(savedFunding.purpose), requestedAmount: savedFunding.requestedAmount,
+          ccStatus: savedFunding.ccStatus, ...(savedFunding.limit !== null ? { limit: savedFunding.limit } : {}),
+          ...(savedFunding.outstanding !== null ? { outstanding: savedFunding.outstanding } : {}) };
+      }
+      try {
+        for (const proposal of command.proposals) {
+          answers = answer(answers, proposal.field, proposal.value);
+          const sourceField = sourceFields[proposal.field as keyof typeof sourceFields];
+          if (sourceField) sourceFacts = { ...sourceFacts, [sourceField]: undefined };
+        }
+        if ((answers.limit || answers.outstanding) && answers.ccStatus !== "EXISTING") {
+          if (command.proposals.some(proposal => proposal.field === "limit" || proposal.field === "outstanding"))
+            throw Error("Confirm that there is an existing facility first.");
+          delete answers.limit;
+          delete answers.outstanding;
+          sourceFacts = { requested_amount: sourceFacts.requested_amount };
+        }
+      } catch (error) {
+        throw new WorkflowError(422, error instanceof Error && error.message.startsWith("Confirm that")
+          ? error.message : "Review the proposed values before continuing.");
+      }
+    }
     if (command.action === "RESTART") { answers = {}; sourceFacts = {}; }
     if (command.action === "CONFIRM") {
       if (!profileId) throw new WorkflowError(422, "Save your business profile before confirming funding details.");
@@ -173,6 +214,7 @@ export async function changeFundingConversation(token: string, id: string, raw: 
       schemaVersion: 1, actorType: "BORROWER", action: command.action,
       version: current.version + 1, profileId,
       answers: command.action === "CONFIRM" ? {} : answers,
+      ...(command.action === "VOICE_PROPOSALS" ? { turnId: command.turnId, fields: command.proposals.map(p => p.field) } : {}),
       preview,
       sourceFacts: command.action === "CONFIRM" ? {} : sourceFacts,
       commandHash: digest(command),

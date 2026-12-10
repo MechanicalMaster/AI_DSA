@@ -25,11 +25,7 @@ export const voiceAdapter: VoiceAdapter = async (input) => {
   voicePrerequisites();
   if (voiceMode() !== "live")
     throw new Error("Replay does not create provider sessions.");
-  const form = new FormData();
-  form.set("sdp", input.sdp);
-  form.set(
-    "session",
-    JSON.stringify({
+  return createRealtimePeer(input, {
       type: "realtime",
       model: process.env.VOICE_REALTIME_MODEL,
       output_modalities: ["audio"],
@@ -50,8 +46,15 @@ export const voiceAdapter: VoiceAdapter = async (input) => {
         },
         output: { voice: "marin" },
       },
-    }),
-  );
+  });
+};
+
+export async function createRealtimePeer(input: { id: string; sdp: string }, session: object) {
+  voicePrerequisites();
+  if (voiceMode() !== "live") throw new Error("Replay does not create provider sessions.");
+  const form = new FormData();
+  form.set("sdp", input.sdp);
+  form.set("session", JSON.stringify(session));
   const response = await fetch("https://api.openai.com/v1/realtime/calls", {
     method: "POST",
     headers: {
@@ -88,7 +91,7 @@ export const voiceAdapter: VoiceAdapter = async (input) => {
       .parse(await response.text()),
     model: process.env.VOICE_REALTIME_MODEL!,
   };
-};
+}
 export async function hangupVoice(providerId: string) {
   if (!/^[A-Za-z0-9_-]+$/.test(providerId) || !process.env.LLM_API_KEY) return;
   const response = await fetch(

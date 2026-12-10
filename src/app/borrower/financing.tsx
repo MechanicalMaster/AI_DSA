@@ -43,8 +43,8 @@ export function formatRupees(amount: string) {
 type Command = { action: "CONFIRM"; attested: true } |
   { action: "ANSWER" | "EDIT"; field: Field; value: string; sourceFactId?: string };
 
-export function Financing({ id, voice, startWithVoice, candidates, onSaved, onConfirmed }: {
-  id: string; voice: boolean; startWithVoice: boolean; candidates: Candidate[]; onSaved: () => void; onConfirmed: () => void;
+export function Financing({ id, voice, startWithVoice, candidates, onSaved, onConfirmed, onIdentity }: {
+  id: string; voice: boolean; startWithVoice: boolean; candidates: Candidate[]; onSaved: () => void; onConfirmed: () => void; onIdentity?: () => void;
 }) {
   const router = useRouter();
   const endpoint = `/api/borrower/applications/${id}/funding-conversation`;
@@ -228,7 +228,7 @@ export function Financing({ id, voice, startWithVoice, candidates, onSaved, onCo
         {checkpoint.profileReady ? <label className="check-label">
           <input type="checkbox" checked={attested} onChange={event => setAttested(event.target.checked)} />
           I confirm these funding details.
-        </label> : <p>Your answers are saved. <a href="#identity">Confirm your business</a> to finish this step.</p>}
+        </label> : <p>Your answers are saved. {onIdentity ? <button type="button" className="ux-inline-link" onClick={onIdentity}>Confirm your business</button> : <a href="#identity">Confirm your business</a>} to finish this step.</p>}
       </>}
       {field && (evidenceFields[field] || field === "purpose" && value) &&
         <Button disabled={busy || !value}>{field === "requestedAmount" && value ? `Continue with ${formatRupees(value)}` : "Continue"}</Button>}

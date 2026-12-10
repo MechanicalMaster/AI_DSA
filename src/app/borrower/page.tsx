@@ -26,7 +26,7 @@ export default async function Borrower() {
   if (session && data && features.BORROWER_UX_02 && features.INTELLIGENCE_02A && features.DIY_CONVERSATION) {
     const draft = data.editable && token ? await fundingConversation(token, session.applicationId) : null;
     return <BorrowerExperience id={session.applicationId} business={session.business} email={session.email}
-      data={data} draft={draft} voice={features.DIY_VOICE} appointments={features.FIELD_COPILOT} bureau={bureau} />;
+      data={data} draft={draft} voice={features.DIY_VOICE} realtime={features.DIY_VOICE && features.BORROWER_REALTIME_VOICE} appointments={features.FIELD_COPILOT} bureau={bureau} />;
   }
   return (
     <main className="borrower-workspace">

@@ -10,6 +10,8 @@ import { ApplicationConcierge } from "./application-concierge";
 import { AppointmentPanel } from "./appointment-panel";
 import { BorrowerDocuments, type BorrowerData } from "./borrower-documents";
 import { Financing, formatRupees, type Checkpoint } from "./financing";
+import { RealtimeVoice } from "./realtime-voice";
+import type { VoiceCard } from "../../domain/borrower-voice/tools";
 import { Journey } from "./journey";
 import { BorrowerSignout } from "./signout";
 
@@ -26,12 +28,13 @@ function readScreen(): Screen {
   return screens.find(screen => screen === value) ?? "home";
 }
 
-export function BorrowerExperience({ id, business, email, data, draft, voice, appointments, bureau }: {
-  id: string; business: string; email: string; data: BorrowerData; draft: Checkpoint | null; voice: boolean;
+export function BorrowerExperience({ id, business, email, data, draft, voice, realtime, appointments, bureau }: {
+  id: string; business: string; email: string; data: BorrowerData; draft: Checkpoint | null; voice: boolean; realtime: boolean;
   appointments: boolean; bureau: Awaited<ReturnType<typeof borrowerBureau>> | null;
 }) {
   const router = useRouter();
   const refresh = useCallback(() => router.refresh(), [router]);
+  const [voiceCard, setVoiceCard] = useState<{ card: VoiceCard; revision: number }>();
   const [screen, setScreen] = useState<Screen>("home");
   const content = useRef<HTMLDivElement>(null);
   const moved = useRef(false);
@@ -92,8 +95,25 @@ export function BorrowerExperience({ id, business, email, data, draft, voice, ap
   const primary: Screen = !hasStarted || (!funding && draft?.answers.purpose && !draft.answers.ccStatus) ? "funding" : next?.section ?? "review";
   const step = screen === "funding" ? 1 : screen === "identity" ? 2 : screen === "documents" ? 3 : screen === "review" ? 4 : null;
   const activeTab = (screen === "assistance" || screen === "callback") ? "assistant" : screen === "consent" ? "identity" : screen;
-  const showFunding = (screen === "funding" || screen === "assistant" && voice && (!funding || Boolean(draft?.answers.purpose))) && data.editable;
+  const showFunding = (screen === "funding" || screen === "assistant" && voice && !realtime && (!funding || Boolean(draft?.answers.purpose))) && data.editable;
   const back = screen === "review" ? "documents" : screen === "documents" ? "identity" : screen === "identity" ? "funding" : screen === "callback" ? "assistance" : "home";
+
+  function displayVoiceCard(card: VoiceCard) {
+    setVoiceCard(previous => ({ card, revision: (previous?.revision ?? 0) + 1 }));
+  }
+
+  const currentVoiceCard = voiceCard?.card;
+  const actionCard = currentVoiceCard && <aside className="ux-voice-card" aria-label="Application action">
+    <Button type="button" variant="ghost" onClick={() => setVoiceCard(undefined)}>Hide application action</Button>
+    {currentVoiceCard === "funding" &&
+      <Financing id={id} key={voiceCard.revision} voice={false} startWithVoice={false} candidates={data.candidates}
+        onSaved={refresh} onConfirmed={() => displayVoiceCard("documents")} onIdentity={() => displayVoiceCard("identity")} />}
+    {currentVoiceCard === "documents" && <BorrowerDocuments id={id} data={data} />}
+    {currentVoiceCard === "identity" && <Journey id={id} data={data} screen="identity" onComplete={() => displayVoiceCard("funding")} />}
+    {currentVoiceCard === "review" && <Journey id={id} data={data} screen="review" />}
+    {currentVoiceCard === "date" && (appointments ? <AppointmentPanel id={id} /> : <Journey id={id} data={data} screen="callback" />)}
+    {currentVoiceCard === "consent" && bureau && <BureauPanel applicationId={id} initial={bureau} />}
+  </aside>;
 
   return <main className="ux-borrower" onClick={followStep}>
     <header className="ux-header">
@@ -154,15 +174,23 @@ export function BorrowerExperience({ id, business, email, data, draft, voice, ap
         </details>
       </>}
       {screen === "assistant" && <>
-        <p className="ux-kicker">Assistant</p>
-        <h1>How can I help?</h1>
-        <ApplicationConcierge applicationId={id} standalone />
-        <div className="ux-assistant-links"><a href="#documents">Add documents</a><a href="#assistance">Talk to our team</a>
+        {realtime && data.editable
+          ? <RealtimeVoice id={id} business={profile?.businessName ?? business}
+              onCard={displayVoiceCard} onProgress={refresh} renderCard={actionCard}
+              fallback={<ApplicationConcierge applicationId={id} standalone />} />
+          : <><p className="ux-kicker">Assistant</p><h1>How can I help?</h1></>}
+        {(!realtime || !data.editable) && <ApplicationConcierge applicationId={id} standalone />}
+        <div className="ux-assistant-links">
+          {realtime && data.editable
+            ? <><Button variant="outline" onClick={() => displayVoiceCard("funding")}>Financing details</Button>
+                <Button variant="outline" onClick={() => displayVoiceCard("documents")}>Add documents</Button>
+                <Button variant="outline" onClick={() => displayVoiceCard("date")}>Talk to our team</Button></>
+            : <><a href="#documents">Add documents</a><a href="#assistance">Talk to our team</a></>}
           {data.editable && funding && !showFunding && <a href="#funding">Change your financing request</a>}
         </div>
       </>}
       {showFunding && <div className={screen === "assistant" ? "ux-voice-section" : undefined}>
-        <Financing key={screen} id={id} voice={voice} startWithVoice={screen === "assistant"} candidates={data.candidates} onSaved={refresh} onConfirmed={() => navigate("documents")} />
+        <Financing key={screen} id={id} voice={voice && !realtime} startWithVoice={screen === "assistant"} candidates={data.candidates} onSaved={refresh} onConfirmed={() => navigate("documents")} />
       </div>}
       {screen === "funding" && !data.editable && <p>Your financing request is with our team. <a href="#assistance">Contact us</a> if it changes.</p>}
       {screen === "consent" && bureau && <section className="ux-task">

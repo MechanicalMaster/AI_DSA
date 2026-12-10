@@ -10,26 +10,30 @@ export const voiceConsentVersion="borrower-audio-v1";
 export const voiceInput=z.object({requestId:z.uuid(),expectedVersion:z.number().int().positive(),field:z.enum(fields),language:z.enum(["en","hi"]),consent:z.literal(voiceConsentVersion),checkpointVersion:z.number().int().nonnegative().optional()}).strict();
 export type VoiceTranscriber=(audio:File,language:"en"|"hi")=>Promise<string>;
 const spokenScaleNumbers = new Map<string, number>([
- ["one", 1], ["एक", 1], ["two", 2], ["दो", 2], ["three", 3], ["तीन", 3],
- ["four", 4], ["चार", 4], ["five", 5], ["पाँच", 5], ["पांच", 5],
+ ["one", 1], ["ek", 1], ["एक", 1], ["dedh", 1.5], ["डेढ़", 1.5], ["two", 2], ["दो", 2], ["three", 3], ["तीन", 3],
+ ["four", 4], ["चार", 4], ["five", 5], ["paanch", 5], ["पाँच", 5], ["पांच", 5],
  ["six", 6], ["छह", 6], ["seven", 7], ["सात", 7], ["eight", 8], ["आठ", 8],
  ["nine", 9], ["नौ", 9], ["ten", 10], ["दस", 10],
- ["twenty", 20], ["बीस", 20], ["thirty", 30], ["tees", 30], ["तीस", 30], ["थर्टी", 30],
- ["forty", 40], ["चालीस", 40], ["fifty", 50], ["पचास", 50],
- ["sixty", 60], ["साठ", 60], ["seventy", 70], ["सत्तर", 70],
- ["eighty", 80], ["अस्सी", 80], ["ninety", 90], ["नब्बे", 90],
+ ["twenty", 20], ["ट्वेंटी", 20], ["बीस", 20], ["thirty", 30], ["tees", 30], ["तीस", 30], ["थर्टी", 30],
+ ["forty", 40], ["फोर्टी", 40], ["चालीस", 40], ["fifty", 50], ["फिफ्टी", 50], ["पचास", 50],
+ ["sixty", 60], ["सिक्स्टी", 60], ["साठ", 60], ["seventy", 70], ["सेवेंटी", 70], ["सत्तर", 70],
+ ["eighty", 80], ["एटी", 80], ["अस्सी", 80], ["ninety", 90], ["नाइंटी", 90], ["नब्बे", 90],
 ]);
 
 export function voiceAnswer(field:Field,transcript:string) {
  let value=transcript.trim().replace(/[।.!?]+$/,"").trim().replace(/[०-९]/g,c=>String(c.charCodeAt(0)-0x0966));
- if(definitions[field].component==="amount")value=value.replace(/^(?:INR|Rs\.?|₹)\s*/i,"").replace(/\s*(?:rupees|रुपये)\s*$/i,"");
+ if(definitions[field].component==="amount")value=value.replace(/^(?:INR|Rs\.?|₹)\s*/i,"").replace(/\s*(?:rupees?|rupaye|रुपये|रुपए|रूपीज)\s*$/i,"");
  if(["requested_amount","cc_limit","cc_outstanding"].includes(field)&&/^\d{1,3}(?:,\d{2,3})*(?:\.\d{1,2})?$/.test(value))value=value.replaceAll(",","");
  if(definitions[field].component==="amount"){
-  const scaled = /^(\d{1,10}(?:\.\d{1,2})?|[\p{L}\p{M}]+)\s*(lakhs?|लाख|crores?|करोड़)$/iu.exec(value);
+  const scaled = /^(\d{1,10}(?:\.\d{1,2})?|[\p{L}\p{M}]+(?:[ -][\p{L}\p{M}]+)?)\s*(lakhs?|लाख|crores?|karod|करोड़)$/iu.exec(value);
   if(scaled){
-   const number = /^\d/.test(scaled[1]) ? scaled[1] : spokenScaleNumbers.get(scaled[1].toLowerCase());
+   const phrase = scaled[1].toLowerCase();
+   const [tens, ones] = phrase.split(/[ -]/).map(part => spokenScaleNumbers.get(part));
+   const compound = tens !== undefined && tens >= 20 && tens % 10 === 0 &&
+    ones !== undefined && Number.isInteger(ones) && ones >= 1 && ones <= 9 ? tens + ones : undefined;
+   const number = /^\d/.test(phrase) ? phrase : spokenScaleNumbers.get(phrase) ?? compound;
    if (number !== undefined) {
-    const factor = /^(?:crores?|करोड़)$/iu.test(scaled[2]) ? 10_000_000 : 100_000;
+    const factor = /^(?:crores?|karod|करोड़)$/iu.test(scaled[2]) ? 10_000_000 : 100_000;
     value = new Prisma.Decimal(number).mul(factor).toFixed(2);
    }
   }
